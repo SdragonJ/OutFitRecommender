@@ -1,0 +1,46 @@
+OutFitRecommender 실행 방법
+========================
+
+순서: 1) MySQL  ->  2) 백엔드(back)  ->  3) 앱(app, Expo)
+
+* 로컬 폴더: C:\Project\OutFitRecommender
+* 현재 코드 미착수 상태 - 아래는 착수 후 기준 예정 절차
+
+
+0. 사전 준비 (최초 1회)
+----------------------
+- JDK 21, Node.js 20+, MySQL 8
+- 스마트폰에 Expo Go 앱 설치 (QR 데모용), PC와 같은 Wi-Fi
+- 키/설정 (커밋 금지): back/src/main/resources/application-local.yml
+    DB 접속정보, AWS S3 키, VISION_API_KEY, WEATHER_API_KEY, 소셜 로그인 시크릿
+
+
+1. DB (최초 1회 또는 스키마 갱신 시)
+-----------------------------------
+cd C:\Project\OutFitRecommender\back
+.\scripts\setup-mysql.ps1
+
+
+2. 백엔드 (Spring Boot)
+----------------------
+cd C:\Project\OutFitRecommender\back
+gradlew bootRun
+
+확인: http://localhost:8082/api/health
+
+
+3. 앱 (React Native + Expo)
+--------------------------
+cd C:\Project\OutFitRecommender\app
+npm install        (최초 1회)
+npx expo start
+
+-> 터미널에 뜨는 QR 코드를 Expo Go 앱으로 스캔
+
+
+참고
+----
+- 앱 -> Back 호출 주소: http://<PC 로컬 IP>:8082
+  (실기기에서는 localhost 가 안 됨. ipconfig 로 PC IP 확인 후 app/src/api 설정에 입력)
+- DB: database 이름 outfit, localhost:3306
+- API 목록: API.md / DB: DB_SCHEMA.md

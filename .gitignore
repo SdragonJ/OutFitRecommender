@@ -1,0 +1,51 @@
+# Build / deps
+back/build/
+back/.gradle/
+back/bin/
+app/node_modules/
+app/dist/
+app/web-build/
+app/.expo/
+app/.expo-shared/
+
+# Native / signing
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.mobileprovision
+**/google-services.json
+**/GoogleService-Info.plist
+
+# Env / secrets (로컬 전용 — 절대 커밋하지 않음)
+.env
+.env.*
+!.env.example
+*.local.env
+**/application-local.yml
+**/application-secret.yml
+**/mysql.local.env
+**/secrets.yml
+**/credentials.json
+
+# Uploads (로컬 전용, 런타임 생성)
+back/uploads/
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs / temp
+*.log
+npm-debug.log*
+yarn-error.log*
+.cache/
+tmp/
+temp/
+*.tmp
