@@ -70,7 +70,7 @@ flowchart LR
 
 ---
 
-## 3. 폴더 구조 (계획)
+## 3. 폴더 구조 ( [미착수] / [골격 착수]=코드 있음·빌드/DB 검증 전 )
 
 ```
 OutFitRecommender/                  ← 프로젝트 루트 (C:\Project\OutFitRecommender)
@@ -84,7 +84,7 @@ OutFitRecommender/                  ← 프로젝트 루트 (C:\Project\OutFitRe
 ├── 실행.txt                        ← 실행 방법 요약
 ├── CLAUDE.md                       ← AI 에이전트용 안내
 ├── .gitignore
-├── app/                            ← React Native + Expo 앱
+├── app/                            ← React Native + Expo 앱  [미착수]
 │   ├── package.json
 │   ├── app.json                    ← Expo 설정
 │   └── src/
@@ -93,28 +93,35 @@ OutFitRecommender/                  ← 프로젝트 루트 (C:\Project\OutFitRe
 │       ├── navigation/             ← 스택 네비게이터
 │       ├── api/                    ← Back 호출 (axios/fetch 래퍼)
 │       └── types/
-└── back/                           ← Spring Boot (Gradle) 백엔드
-    ├── build.gradle
+└── back/                           ← Spring Boot 3.3.5 (Gradle) 백엔드  [골격 착수]
+    ├── build.gradle · settings.gradle
+    ├── gradlew · gradle/wrapper/   ← Gradle Wrapper 8.10.2
     ├── db/
-    │   ├── schema/                 ← SQL 스키마 스크립트
-    │   │   ├── 01_users.sql
-    │   │   ├── 02_clothes.sql
-    │   │   └── 03_recommendation.sql
-    │   └── mysql.local.env         ← 로컬 DB 접속 정보 (gitignore)
+    │   └── schema/                 ← SQL 스키마 스크립트
+    │       ├── 00_database.sql     ← DB 생성
+    │       ├── 01_users.sql
+    │       ├── 02_clothes.sql
+    │       └── 03_recommendation.sql   ← recommendation + recommendation_item
     ├── scripts/
-    │   └── setup-mysql.ps1         ← DB·스키마 적용
+    │   └── setup-mysql.ps1         ← DB·스키마 적용 (PowerShell)
     └── src/main/
         ├── java/com/outfit/
         │   ├── OutfitApplication.java
-        │   ├── config/             ← CORS, S3, 외부 API, 인증 필터
-        │   ├── controller/         ← Auth, Clothes, Recommendation
-        │   ├── domain/             ← 엔티티
-        │   ├── repository/
-        │   └── service/            ← ClothesService, RecommendationService, VisionService, WeatherService
+        │   ├── config/             ← OutfitProperties, WebConfig(CORS), StaticFilesConfig(/files/**)
+        │   ├── controller/         ← Health, Auth, Clothes, Recommendation, GlobalExceptionHandler
+        │   ├── domain/             ← User, Clothes, Recommendation, RecommendationItem + Category/Season enum
+        │   ├── dto/                ← AuthDtos, ClothesDtos, RecommendationDtos
+        │   ├── repository/         ← User/Clothes/Recommendation/RecommendationItem Repository
+        │   └── service/            ← ClothesService, RecommendationService,
+        │                              StorageService→LocalStorageService, VisionService→StubVisionService,
+        │                              WeatherService→StubWeatherService, AuthService→StubAuthService
         └── resources/
             ├── application.yml
-            └── application-local.yml   ← DB·S3·외부 키 (gitignore)
+            └── application-local.yml.example   ← DB·S3·외부 키 템플릿 (실제 파일은 gitignore)
 ```
+
+> 미정 항목(로그인 종류·Vision·날씨·S3)은 `xxxService` 인터페이스 + `StubXxx` 구현으로만 두고,
+> 벤더가 정해지면 `application.yml` 의 `outfit.*.provider` 값을 바꾸고 실제 구현체를 추가한다.
 
 ---
 

@@ -4,7 +4,8 @@ OutFitRecommender 실행 방법
 순서: 1) MySQL  ->  2) 백엔드(back)  ->  3) 앱(app, Expo)
 
 * 로컬 폴더: C:\Project\OutFitRecommender
-* 현재 코드 미착수 상태 - 아래는 착수 후 기준 예정 절차
+* 백엔드 골격 착수 상태 (JDK/MySQL 없는 환경에서 작성 -> Windows 에서 빌드/DB 확인 필요)
+* 앱(app)은 아직 미착수
 
 
 0. 사전 준비 (최초 1회)
@@ -24,9 +25,12 @@ cd C:\Project\OutFitRecommender\back
 2. 백엔드 (Spring Boot)
 ----------------------
 cd C:\Project\OutFitRecommender\back
-gradlew bootRun
+gradlew bootRun --args="--spring.profiles.active=local"
+   (DB 접속정보는 application-local.yml 에. 없으면 root/빈 비번으로 시도)
 
 확인: http://localhost:8082/api/health
+      -> {"status":"ok","db":"up"} 나오면 정상.
+      로그인: POST /api/auth/login  { "provider":"kakao", "accessToken":"아무값" }  (현재 stub)
 
 
 3. 앱 (React Native + Expo)

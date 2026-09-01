@@ -1,0 +1,29 @@
+# 복사해서 application-local.yml 로 저장하고 실제 값을 채운다.
+#   cp application-local.yml.example application-local.yml
+# application-local.yml 은 .gitignore 대상 — 절대 커밋하지 않는다.
+# 실행: gradlew bootRun --args='--spring.profiles.active=local'
+#   또는 IDE 실행 구성에서 active profile = local
+
+spring:
+  datasource:
+    username: root
+    password: "CHANGE_ME"
+
+outfit:
+  storage:
+    type: local        # S3 붙이면 s3 로 바꾸고 아래 채우기
+    s3:
+      bucket: "my-outfit-bucket"
+      region: "ap-northeast-2"
+  vision:
+    provider: stub      # 벤더 확정 후 변경
+    api-key: "CHANGE_ME"
+  weather:
+    provider: stub
+    api-key: "CHANGE_ME"
+  auth:
+    provider: stub      # kakao/google 등 확정 후 변경
+    jwt-secret: "replace-with-a-long-random-string-at-least-32-bytes"
+
+# S3 를 실제로 쓸 때 AWS 자격증명은 환경변수/프로파일로:
+#   AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY  (커밋 금지)

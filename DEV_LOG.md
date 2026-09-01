@@ -4,6 +4,30 @@
 
 ---
 
+## 2026.09.01 (백엔드 골격 + MySQL 스키마 착수)
+
+- `back/` Spring Boot 3.3.5 (Java 21, Gradle) 프로젝트 골격 생성. Gradle Wrapper 8.10.2, Lombok 사용.
+- 스타터: `web`, `data-jpa`, `validation`, `actuator` + `mysql-connector-j`(runtime), `h2`(test).
+- **MySQL 스키마 SQL** 작성 (`back/db/schema/`):
+  - `00_database.sql`(DB 생성), `01_users.sql`, `02_clothes.sql`, `03_recommendation.sql`(recommendation + recommendation_item).
+  - `DB_SCHEMA.md` 초안 그대로 반영 — `users` / `clothes` / `recommendation` / `recommendation_item` 4테이블, FK·UNIQUE·인덱스 포함.
+  - 적용 스크립트 `back/scripts/setup-mysql.ps1` 작성.
+  - JPA 는 `ddl-auto: validate` — 스키마는 SQL 로만 관리.
+- 엔티티/리포지토리: `User` / `Clothes` / `Recommendation` / `RecommendationItem` + 각 `JpaRepository`. 카테고리·슬롯은 enum(`Category`, `Season`) 상수.
+- 내부 API 골격 (`API.md` 대응):
+  - `GET /api/health` — 상태 + DB 커넥션 체크
+  - `POST /api/auth/login` — `StubAuthService`(accessToken 을 신원으로, `stub.<id>` 토큰)
+  - `GET/POST/PATCH/DELETE /api/clothes` — 업로드→저장→Vision 제안, "AI 제안 + 사용자 확정"(confirmed Y/N)
+  - `POST /api/recommendations`, `GET /api/recommendations/{id}` — 규칙 기반 조합(TOP+BOTTOM+SHOES, 15℃ 이하면 OUTER, 최대 3세트)
+- **미정 항목은 인터페이스 + stub 으로만** (임의 확정 안 함, CLAUDE.md 원칙):
+  - `StorageService` → `LocalStorageService`(로컬 디스크, `/files/**` 정적 서빙). S3 는 미구현.
+  - `VisionService` → `StubVisionService`(파일명 힌트 기반, confidence 0.5 고정).
+  - `WeatherService` → `StubWeatherService`(월 기준 근사 기온).
+  - `AuthService` → `StubAuthService`. 소셜 로그인 종류·JWT 미정.
+- 설정: `application.yml` 에 `outfit.storage/vision/weather/auth` provider 값 전부 `stub` 기본. 키·비번은 `application-local.yml`(커밋 금지, `.example` 제공) 또는 환경변수.
+- 검증: 이 환경엔 JDK 가 없어 `gradlew build` 미실행 — Windows(+로컬 MySQL)에서 빌드/기동 확인 필요.
+- 다음 작업: 소셜 로그인 1종 실제 연동 → S3 연동 → Vision/날씨 벤더 선정 → Expo 앱 화면.
+
 ## 2026.08.31 (문서 초안 작성)
 
 - 기획서 `Project List & Plan/outfit_recommender.md`(2026-08-30)를 바탕으로 저장소 문서 세트 초안 작성.

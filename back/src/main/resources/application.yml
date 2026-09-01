@@ -1,0 +1,62 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: outfit-recommender
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/outfit?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&rewriteBatchedStatements=true
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      # 스키마는 back/db/schema/*.sql 로 관리한다. 앱은 검증만.
+      ddl-auto: validate
+    open-in-view: false
+    show-sql: true
+    properties:
+      hibernate.format_sql: true
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info
+
+# ── CORS (Expo 앱 / 개발용) ────────────────────────────
+cors:
+  allowed-origins: "*"
+
+# ── 외부 연동 (전부 미정 → stub 기본값) ────────────────
+# PROJECT_GOALS.md §5 에서 "별도 논의" 로 열려 있는 항목들.
+# 벤더가 정해지면 provider 값을 바꾸고 해당 구현체를 추가한다.
+outfit:
+  storage:
+    type: local                 # local | s3
+    local-dir: ./uploads
+    public-base-url: http://localhost:8082/files
+    s3:
+      bucket: ${S3_BUCKET:}
+      region: ${S3_REGION:ap-northeast-2}
+  vision:
+    provider: stub              # stub | google-vision | rekognition (미정)
+    api-key: ${VISION_API_KEY:}
+  weather:
+    provider: stub              # stub | openweather | kma (미정)
+    api-key: ${WEATHER_API_KEY:}
+  auth:
+    provider: stub              # stub | kakao | google (1종만, 미정)
+    jwt-secret: ${JWT_SECRET:dev-only-secret-change-me-please-min-32-bytes}
+    token-ttl-minutes: 120
+
+logging:
+  level:
+    com.outfit: DEBUG

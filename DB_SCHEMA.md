@@ -5,9 +5,10 @@
 > DB 스키마가 변경되면 `back/db/schema/*.sql`과 **이 파일을 함께** 수정합니다.
 > 업무 흐름은 [BUSINESS_FLOW.md](./BUSINESS_FLOW.md), API는 [API.md](./API.md)를 보세요.
 
-- 스키마 파일(계획): `back/db/schema/01_users.sql`, `02_clothes.sql`, `03_recommendation.sql`
-- 적용 스크립트(계획): `back/scripts/setup-mysql.ps1`
-- 초안 상태 — 실제 구현 시 컬럼 타입·인덱스는 조정될 수 있음
+- 스키마 파일: `back/db/schema/00_database.sql`, `01_users.sql`, `02_clothes.sql`, `03_recommendation.sql` (작성됨)
+- 적용 스크립트: `back/scripts/setup-mysql.ps1` (작성됨)
+- JPA 는 `ddl-auto: validate` — 테이블은 위 SQL 로만 만들고 앱은 매핑만 검증
+- 초안 상태 — DB 적용/검증은 아직 안 함 (JDK·MySQL 없는 환경)
 
 ---
 
@@ -27,10 +28,10 @@ erDiagram
 
 | 테이블 | 설명 | 상태 |
 |--------|------|------|
-| `users` | 소셜 로그인 계정 | ❌ 계획 |
-| `clothes` | 등록된 옷 1벌 (사진 URL + 메타데이터) | ❌ 계획 |
-| `recommendation` | 추천 요청 1건 (상황·분위기·날씨) | ❌ 계획 |
-| `recommendation_item` | 추천 결과 옷 1개 (세트 번호 + 슬롯) | ❌ 계획 |
+| `users` | 소셜 로그인 계정 | 🟡 SQL·엔티티 작성 (DB 미적용) |
+| `clothes` | 등록된 옷 1벌 (사진 URL + 메타데이터) | 🟡 SQL·엔티티 작성 (DB 미적용) |
+| `recommendation` | 추천 요청 1건 (상황·분위기·날씨) | 🟡 SQL·엔티티 작성 (DB 미적용) |
+| `recommendation_item` | 추천 결과 옷 1개 (세트 번호 + 슬롯) | 🟡 SQL·엔티티 작성 (DB 미적용) |
 
 카테고리·슬롯 값은 별도 코드 테이블 없이 애플리케이션 상수로 관리한다(MVP 단순화).
 

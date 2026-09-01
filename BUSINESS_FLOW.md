@@ -127,13 +127,13 @@ sequenceDiagram
 
 | 영역 | 상태 |
 |------|------|
-| 소셜 로그인 | ❌ |
-| 옷장 목록 / 카테고리 탭 | ❌ |
-| 옷 등록 (S3 + Vision 제안 + 확정) | ❌ |
-| 대화형 추천 입력 | ❌ |
-| 날씨 자동 조회 | ❌ |
-| 코디 조합 로직 (1~3세트) | ❌ |
-| 추천 결과 화면 | ❌ |
+| 소셜 로그인 | 🟡 백엔드 stub (`POST /api/auth/login`) |
+| 옷장 목록 / 카테고리 탭 | 🟡 백엔드만 (`GET /api/clothes?category=`) |
+| 옷 등록 (S3 + Vision 제안 + 확정) | 🟡 백엔드만 — 저장 local, Vision stub, confirmed Y/N |
+| 대화형 추천 입력 | ❌ (앱 미착수) |
+| 날씨 자동 조회 | 🟡 stub (`StubWeatherService`, 월 기준 근사) |
+| 코디 조합 로직 (1~3세트) | 🟡 규칙 기반 골격 (TOP+BOTTOM+SHOES, 15℃↓ OUTER) |
+| 추천 결과 화면 | ❌ (앱 미착수) |
 | 가상 피팅 | ❌ (MVP 이후) |
 
 흐름·화면이 바뀌면 이 문서와 `DB_SCHEMA.md`, `DEV_LOG.md`를 함께 갱신합니다.

@@ -27,25 +27,31 @@ flowchart LR
     D1["기획 확정 (화면 구조까지)"]
     D2["저장소 문서 세트 초안"]
   end
-  subgraph NextUp["다음 작업"]
-    N1["백엔드 골격 + 로컬 MySQL 스키마"]
-    N2["소셜 로그인 1종"]
-    N3["옷 등록 (사진 업로드 + 카테고리)"]
-    N4["대화형 추천 입력 + 코디 조합 로직"]
-    N5["Expo 앱 화면 5종"]
+  subgraph WIP["진행 중 (빌드·DB 검증 전)"]
+    W1["백엔드 골격 + MySQL 스키마 SQL"]
+    W2["엔티티/리포지토리 + API 골격"]
+    W3["추천 규칙 로직 + 외부연동 stub"]
   end
-  Done --> NextUp
+  subgraph NextUp["다음 작업"]
+    N1["소셜 로그인 1종 실제 연동"]
+    N2["S3 연동 (현재 local 저장)"]
+    N3["Vision / 날씨 벤더 선정"]
+    N4["Expo 앱 화면 5종"]
+  end
+  Done --> WIP --> NextUp
 ```
 
 | 항목 | 상태 | 비고 |
 |------|------|------|
 | 기획 (화면 구조) | ✅ | `outfit_recommender.md` |
-| 저장소 문서 초안 | ✅ | 이 커밋 |
-| 백엔드 골격 + DB 스키마 | ❌ | Spring Boot + 로컬 MySQL |
-| 소셜 로그인 | ❌ | 종류 미정 |
-| 옷 등록 / 옷장 | ❌ | 사진 → S3, 카테고리 |
-| 대화형 추천 + 결과 | ❌ | MVP 핵심 |
+| 저장소 문서 초안 | ✅ | |
+| 백엔드 골격 + DB 스키마 | 🟡 | Spring Boot 3.3.5 + MySQL 스키마 SQL. 빌드·DB 미검증 |
+| 옷 등록 / 옷장 | 🟡 | API·서비스 골격. 저장은 local(S3 미구현), Vision 은 stub |
+| 대화형 추천 + 결과 | 🟡 | 규칙 기반 조합(1~3세트) 구현. 날씨는 stub |
+| 소셜 로그인 | 🟡 | `StubAuthService` (종류·JWT 미정) |
 | 가상 피팅 | ❌ | MVP 이후 (스파이크) |
+
+> 🟡 = 코드는 작성됐으나 실행/빌드/DB 검증 전. 미정 항목(로그인 종류·Vision·날씨)은 인터페이스 + stub 만.
 
 ---
 
@@ -74,9 +80,15 @@ flowchart LR
 
 ## 4. 실행 방법
 
-순서·명령어는 [실행.txt](./실행.txt) 참고. (현재는 코드 미착수 → 착수 후 기준 예정 절차)
+순서·명령어는 [실행.txt](./실행.txt) 참고. (백엔드 골격 착수 — 앱은 미착수)
 
-**확인 URL/방식(예정)**: Back `http://localhost:8082/api/health` · 앱 `npx expo start` → Expo Go로 QR 스캔
+```
+cd back
+.\scripts\setup-mysql.ps1                                  # 최초 1회 (로컬 MySQL 필요)
+gradlew bootRun --args='--spring.profiles.active=local'
+```
+
+**확인 URL**: Back `http://localhost:8082/api/health` · 앱(예정) `npx expo start` → Expo Go로 QR 스캔
 
 ---
 

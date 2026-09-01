@@ -1,0 +1,16 @@
+# 테스트 전용 — MySQL 없이 H2 인메모리로 컨텍스트만 검증.
+spring:
+  datasource:
+    url: jdbc:h2:mem:outfit;MODE=MySQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate.dialect: org.hibernate.dialect.H2Dialect
+
+outfit:
+  auth:
+    jwt-secret: "test-only-secret-test-only-secret-32b"
