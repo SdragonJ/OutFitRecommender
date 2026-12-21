@@ -109,9 +109,17 @@ public class OutfitProperties {
     }
 
     public static class Vision {
-        /** stub | google-vision | rekognition (미정) */
+        /** stub | claude (D3 확정: Claude API 이미지 인식) */
         private String provider = "stub";
         private String apiKey;
+        /** 옷 사진 분석에 쓸 모델 (가벼운 Haiku 계열). */
+        private String model = "claude-haiku-5-5";
+        /** 사용자 1명이 하루에 분석(=API 호출)할 수 있는 사진 수. 넘으면 429. */
+        private int dailyLimitPerUser = 20;
+        /** 서버 전체가 하루에 분석할 수 있는 사진 수 (비용 안전장치). 넘으면 429. */
+        private int dailyLimitTotal = 200;
+        /** AI 에 보내기 전 사진을 이 길이(px, 긴 변) 이하로 줄인다. 비용 절감 + 좌표 일치. */
+        private int maxImageEdge = 1024;
 
         public String getProvider() {
             return provider;
@@ -127,6 +135,38 @@ public class OutfitProperties {
 
         public void setApiKey(String apiKey) {
             this.apiKey = apiKey;
+        }
+
+        public String getModel() {
+            return model;
+        }
+
+        public void setModel(String model) {
+            this.model = model;
+        }
+
+        public int getDailyLimitPerUser() {
+            return dailyLimitPerUser;
+        }
+
+        public void setDailyLimitPerUser(int dailyLimitPerUser) {
+            this.dailyLimitPerUser = dailyLimitPerUser;
+        }
+
+        public int getDailyLimitTotal() {
+            return dailyLimitTotal;
+        }
+
+        public void setDailyLimitTotal(int dailyLimitTotal) {
+            this.dailyLimitTotal = dailyLimitTotal;
+        }
+
+        public int getMaxImageEdge() {
+            return maxImageEdge;
+        }
+
+        public void setMaxImageEdge(int maxImageEdge) {
+            this.maxImageEdge = maxImageEdge;
         }
     }
 

@@ -24,6 +24,9 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
 
+    // Claude API (옷 사진 분석) — D3 확정
+    implementation 'com.anthropic:anthropic-java:3.24.0'
+
     runtimeOnly 'com.mysql:mysql-connector-j'
     // 로컬에서 MySQL 없이 컨텍스트만 띄우고 싶을 때 test 프로파일용
     testRuntimeOnly 'com.h2database:h2'

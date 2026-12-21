@@ -13,7 +13,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -61,6 +63,7 @@ public class Clothes {
     private BigDecimal aiConfidence;
 
     /** 'Y' / 'N' — 사용자 확정 여부. */
+    @JdbcTypeCode(SqlTypes.CHAR) // DB 컬럼이 CHAR(1) 이라 validate 통과용
     @Column(nullable = false, length = 1)
     private String confirmed = "N";
 

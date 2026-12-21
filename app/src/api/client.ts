@@ -25,8 +25,13 @@ async function request<T>(
   let res: Response;
   try {
     res = await fetch(serverUrl.replace(/\/+$/, '') + path, { method: opts.method ?? 'GET', headers, body });
-  } catch {
-    throw new ApiError(0, '서버에 연결할 수 없어요. 서버 주소와 Wi-Fi를 확인해 주세요.');
+  } catch (e) {
+    // 원인 파악용으로 실제 오류와 요청 주소를 같이 보여 준다.
+    const detail = e instanceof Error ? e.message : String(e);
+    throw new ApiError(
+      0,
+      `서버에 연결할 수 없어요. 서버 주소와 Wi-Fi를 확인해 주세요.\n\n[${opts.method ?? 'GET'} ${path}]\n${detail}`,
+    );
   }
   if (!res.ok) {
     let msg = `요청에 실패했어요 (${res.status})`;
@@ -52,12 +57,40 @@ export const api = {
   listClothes: (serverUrl: string, token: string, category?: Category) =>
     request<Clothes[]>(serverUrl, '/api/clothes' + (category ? `?category=${category}` : ''), { token }),
 
-  uploadClothes: (serverUrl: string, token: string, image: { uri: string; name: string; type: string }) => {
-    const form = new FormData();
-    // React Native 의 FormData 는 {uri,name,type} 객체를 파일로 취급한다.
-    form.append('image', image as unknown as Blob);
-    return request<Clothes>(serverUrl, '/api/clothes', { method: 'POST', token, form });
-  },
+  // Expo SDK 의 전역 fetch 는 {uri,name,type} 파일 첨부를 지원하지 않는다
+  // ("Unsupported FormDataPart implementation"). React Native 의 XMLHttpRequest 는 지원하므로 업로드만 XHR 로 보낸다.
+  uploadClothes: (serverUrl: string, token: string, image: { uri: string; name: string; type: string }) =>
+    new Promise<Clothes[]>((resolve, reject) => {
+      const form = new FormData();
+      form.append('image', image as unknown as Blob);
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', serverUrl.replace(/\/+$/, '') + '/api/clothes');
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      xhr.timeout = 60000; // Content-Type(boundary)은 XHR 이 자동 지정
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            resolve(JSON.parse(xhr.responseText) as Clothes[]);
+          } catch {
+            reject(new ApiError(xhr.status, '서버 응답을 읽지 못했어요.'));
+          }
+          return;
+        }
+        let msg = `요청에 실패했어요 (${xhr.status})`;
+        try {
+          const data = JSON.parse(xhr.responseText);
+          if (data?.message) msg = data.message;
+        } catch {
+          /* 본문 없음 */
+        }
+        reject(new ApiError(xhr.status, msg));
+      };
+      xhr.onerror = () =>
+        reject(new ApiError(0, '서버에 연결할 수 없어요. 서버 주소와 Wi-Fi를 확인해 주세요. [POST /api/clothes]'));
+      xhr.ontimeout = () => reject(new ApiError(0, '업로드 시간이 너무 오래 걸려요. 다시 시도해 주세요.'));
+      xhr.send(form);
+    }),
 
   patchClothes: (
     serverUrl: string,

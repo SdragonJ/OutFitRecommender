@@ -20,7 +20,8 @@ $files = @(
     "00_database.sql",
     "01_users.sql",
     "02_clothes.sql",
-    "03_recommendation.sql"
+    "03_recommendation.sql",
+    "04_usage.sql"
 )
 
 $pwArg = @()

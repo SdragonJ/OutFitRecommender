@@ -16,8 +16,11 @@ outfit:
       bucket: "my-outfit-bucket"
       region: "ap-northeast-2"
   vision:
-    provider: stub      # 벤더 확정 후 변경
-    api-key: "CHANGE_ME"
+    provider: claude    # stub 이면 AI 없이 가짜 분석 (키 불필요)
+    api-key: "CHANGE_ME"   # Anthropic API 키 (Console 에서 발급)
+    # model: claude-haiku-5-5
+    # daily-limit-per-user: 20   # 사용자별 하루 분석 한도
+    # daily-limit-total: 200     # 서버 전체 하루 한도
   weather:
     provider: stub
     api-key: "CHANGE_ME"

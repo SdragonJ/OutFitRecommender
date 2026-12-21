@@ -4,6 +4,20 @@
 
 ---
 
+## 2026.12.21 (옷 사진 AI 분석 + 사용량 한도)
+
+- **Claude API 연동** (D3): `ClaudeVisionService`(`outfit.vision.provider=claude`, 모델 `claude-haiku-5-5`). 사진 1장당 호출 1회, JSON 스키마 구조화 출력으로 "사람 수 + 옷별 종류·색·위치" 를 받는다. 키가 없거나 provider 가 stub 이면 기존처럼 가짜 분석(`StubVisionService`).
+- **사진 전처리** (`ImageProcessor`): 긴 변 1024px 로 줄여서 전송(비용 절감) → AI 가 준 위치로 옷마다 잘라 저장.
+- **등록 규칙**: 사람 2명 이상 → 422 거절("한 명만 나온 사진으로 다시"), 옷 없음 → 422, 상의+하의 같이 찍힌 사진 → 옷마다 한 건씩 분리 저장. 저장은 전부 미확정.
+- **사용량 한도**: `ai_usage` 테이블(`04_usage.sql`). 사용자별 하루 20회 / 서버 전체 하루 200회(설정값), 넘으면 429. 호출 실패 시 사용량 되돌림. 비용 최종 안전장치는 Anthropic 콘솔의 월 지출 한도.
+- `POST /api/clothes` 응답이 **배열**로 바뀜(API.md 반영). `ResponseStatusException` 의 사유를 `message` 로 내려주는 핸들러 추가(그동안 422/404 사유가 앱에 안 보였음).
+- 앱: 옷 등록 화면을 "확인 카드" 방식으로 변경(옷별 종류·색·계절 수정, "이 옷 빼기", 한꺼번에 저장). 업로드는 `XMLHttpRequest`(Expo fetch 가 `{uri}` 파일 첨부 미지원). 서버 주소는 Metro 접속 주소에서 자동 감지(`expo-constants`).
+- 엔티티 `Clothes.confirmed` 에 `@JdbcTypeCode(SqlTypes.CHAR)` (DB 는 CHAR(1), validate 오류 수정).
+- 검증: `gradlew compileJava`, `gradlew test` 통과 / 앱 `tsc --noEmit` 통과. **실제 Claude 호출·실기기 end-to-end 는 미검증** (API 키 필요).
+- 알려진 한계: 가려진 안쪽 옷·애매한 경계는 AI 가 틀릴 수 있음(그래서 확인 화면). 세부 종류(subType)·무늬·두께는 아직 저장하지 않음(스키마 확장 필요). HEIC 사진은 미지원. 얼굴로 "본인 확인" 은 하지 않음(사람 수만 판별).
+
+---
+
 ## 2026.12.21 (결정 확정 + 백엔드 빌드 + Expo 앱 골격)
 
 - 결정 확정: D3 Claude API 이미지 인식(Haiku 계열), D4 기상청 단기예보, D5 로컬 저장 유지, D7 앱 색 화이트/블랙(사용자 선택, 기본은 기기 설정).

@@ -61,6 +61,21 @@ public class LocalStorageService implements StorageService {
     }
 
     @Override
+    public String store(byte[] data, String extension) {
+        String name = UUID.randomUUID().toString().replace("-", "") + "." + extension.toLowerCase();
+        Path target = root.resolve(name).normalize();
+        if (!target.startsWith(root)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "잘못된 파일명");
+        }
+        try {
+            Files.write(target, data);
+        } catch (IOException e) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "파일 저장 실패", e);
+        }
+        return publicBaseUrl + "/" + name;
+    }
+
+    @Override
     public void delete(String url) {
         if (url == null || !url.startsWith(publicBaseUrl + "/")) {
             log.warn("delete 대상 URL 이 이 저장소 소유가 아님: {}", url);

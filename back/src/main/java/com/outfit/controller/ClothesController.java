@@ -44,16 +44,21 @@ public class ClothesController {
                 .toList();
     }
 
-    /** 옷 사진 업로드 → S3(현재 local) 저장 + Vision 카테고리 제안. */
+    /**
+     * 옷 사진 업로드 → AI 분석 → 옷별로 저장(미확정). 한 사진에서 여러 벌(상의+하의 등)이 나오면 배열로 돌려준다.
+     * 사람이 2명 이상이면 422, 오늘 분석 한도를 넘으면 429.
+     */
     @PostMapping(consumes = "multipart/form-data")
     @ResponseStatus(HttpStatus.CREATED)
-    public ClothesResponse upload(@RequestHeader(HttpHeaders.AUTHORIZATION) String auth,
-                                  @RequestParam("image") MultipartFile image,
-                                  @RequestParam(required = false) Category category,
-                                  @RequestParam(required = false) String color,
-                                  @RequestParam(required = false) String season) {
+    public List<ClothesResponse> upload(@RequestHeader(HttpHeaders.AUTHORIZATION) String auth,
+                                        @RequestParam("image") MultipartFile image,
+                                        @RequestParam(required = false) Category category,
+                                        @RequestParam(required = false) String color,
+                                        @RequestParam(required = false) String season) {
         Long userId = authService.resolveUserId(auth);
-        return ClothesResponse.of(clothesService.upload(userId, image, category, color, season));
+        return clothesService.register(userId, image, category, color, season).stream()
+                .map(ClothesResponse::of)
+                .toList();
     }
 
     /** 카테고리 확정 / 색상·계절 태그 수정. */

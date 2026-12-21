@@ -6,6 +6,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -32,5 +33,16 @@ public class GlobalExceptionHandler {
                 .collect(Collectors.joining(", "));
         return ResponseEntity.badRequest()
                 .body(Map.of("error", "invalid_request", "message", detail));
+    }
+
+    /**
+     * {@link ResponseStatusException} 의 사유를 {@code message} 로 내려준다.
+     * (Spring Boot 기본 설정은 보안상 message 를 숨기므로, 앱이 "왜 거절됐는지" 를 보여 주려면 직접 만들어야 한다.)
+     */
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, Object>> handleStatus(ResponseStatusException ex) {
+        String reason = ex.getReason() == null ? "" : ex.getReason();
+        return ResponseEntity.status(ex.getStatusCode())
+                .body(Map.of("error", "request_failed", "message", reason));
     }
 }

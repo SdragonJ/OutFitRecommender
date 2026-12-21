@@ -24,7 +24,7 @@
 | GET | `/api/health` | 서버·DB 상태 |
 | POST | `/api/auth/login` | 소셜 로그인 → 토큰 발급 |
 | GET | `/api/clothes?category=TOP` | 옷장 목록 (카테고리 필터 선택) |
-| POST | `/api/clothes` | 옷 사진 업로드 → S3 저장 + Vision 카테고리 제안 |
+| POST | `/api/clothes` | 옷 사진 업로드 → AI 분석(Claude) → 옷별로 저장(미확정). 한 사진에 여러 벌이면 배열로 응답 |
 | PATCH | `/api/clothes/{id}` | 카테고리 확정 / 색상·계절 태그 수정 |
 | DELETE | `/api/clothes/{id}` | 옷 삭제 (S3 객체도 삭제) |
 | POST | `/api/recommendations` | 상황·분위기로 코디 1~3세트 추천 |
@@ -38,11 +38,28 @@
 #### `POST /api/clothes` (multipart)
 
 요청 파트: `image`(파일), `category`(선택), `color`(선택), `season`(선택)
-응답:
+
+사진을 AI 로 분석해서 **옷 한 벌마다 한 건**을 만든다 (전부 `confirmed: false`, 앱 확인 화면에서 `PATCH` 로 확정).
+- 입은 사진이거나 옷이 여러 벌(상의+하의 등)이면 옷마다 잘라서 각각 저장 → 배열에 여러 건.
+- `aiCategory`·`color` 는 AI 제안값으로 미리 채워진다 (`color` 는 앱 색 팔레트 값, 판단 불가면 없음).
+- `category`/`color`/`season` 은 옷이 1벌일 때만 반영된다 (`category` 를 보내면 바로 확정).
+
+응답 `201`:
 ```json
-{ "id": 12, "imageUrl": "https://.../clothes/12.jpg",
-  "aiCategory": "TOP", "aiConfidence": 0.82, "confirmed": false }
+[ { "id": 12, "imageUrl": "http://.../files/ab12.jpg", "color": "NAVY",
+    "aiCategory": "TOP", "aiConfidence": 0.93, "confirmed": false },
+  { "id": 13, "imageUrl": "http://.../files/cd34.jpg", "color": "BLACK",
+    "aiCategory": "BOTTOM", "aiConfidence": 0.88, "confirmed": false } ]
 ```
+
+실패 응답은 모두 `{ "error": "...", "message": "사용자에게 보여줄 문장" }` 형태:
+
+| 상태 | 언제 |
+|---|---|
+| 400 | 이미지를 읽을 수 없음 (JPG/PNG 아님 등) |
+| 422 | 사람이 2명 이상 나온 사진 / 사진에서 옷을 못 찾음 |
+| 429 | 하루 분석 한도 초과 (사용자별 `daily-limit-per-user`, 서버 전체 `daily-limit-total`) |
+| 502 / 503 | AI 서비스 호출 실패 / AI 키 미설정 |
 
 #### `POST /api/recommendations`
 

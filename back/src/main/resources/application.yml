@@ -47,8 +47,12 @@ outfit:
       bucket: ${S3_BUCKET:}
       region: ${S3_REGION:ap-northeast-2}
   vision:
-    provider: stub              # stub | google-vision | rekognition (미정)
-    api-key: ${VISION_API_KEY:}
+    provider: stub              # stub | claude  (claude 는 application-local.yml 에서 켠다)
+    api-key: ${VISION_API_KEY:}   # claude 일 때 Anthropic API 키. 비우면 ANTHROPIC_API_KEY 환경 인증 사용
+    model: claude-haiku-5-5       # 옷 사진 분석용 가벼운 모델 (D3)
+    daily-limit-per-user: 20      # 사용자 1명이 하루에 분석할 수 있는 사진 수 (넘으면 429)
+    daily-limit-total: 200        # 서버 전체 하루 한도 (비용 안전장치, 넘으면 429)
+    max-image-edge: 1024          # AI 에 보내기 전 사진 긴 변 최대 px (비용 절감)
   weather:
     provider: stub              # stub | openweather | kma (미정)
     api-key: ${WEATHER_API_KEY:}
