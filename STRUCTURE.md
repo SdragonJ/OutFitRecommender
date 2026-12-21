@@ -84,7 +84,7 @@ OutFitRecommender/                  ← 프로젝트 루트 (C:\Project\OutFitRe
 ├── 실행.txt                        ← 실행 방법 요약
 ├── CLAUDE.md                       ← AI 에이전트용 안내
 ├── .gitignore
-├── app/                            ← React Native + Expo 앱  [미착수]
+├── app/                            ← React Native + Expo 앱  [골격 착수]
 │   ├── package.json
 │   ├── app.json                    ← Expo 설정
 │   └── src/

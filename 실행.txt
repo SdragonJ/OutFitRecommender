@@ -5,7 +5,7 @@ OutFitRecommender 실행 방법
 
 * 로컬 폴더: C:\Project\OutFitRecommender
 * 백엔드 골격 착수 상태 (JDK/MySQL 없는 환경에서 작성 -> Windows 에서 빌드/DB 확인 필요)
-* 앱(app)은 아직 미착수
+* 앱(app) 골격 착수 (화면 5개, 실기기 검증 전). 백엔드 빌드는 JDK 21 로 확인 완료
 
 
 0. 사전 준비 (최초 1회)

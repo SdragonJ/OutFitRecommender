@@ -4,6 +4,17 @@
 
 ---
 
+## 2026.12.21 (결정 확정 + 백엔드 빌드 + Expo 앱 골격)
+
+- 결정 확정: D3 Claude API 이미지 인식(Haiku 계열), D4 기상청 단기예보, D5 로컬 저장 유지, D7 앱 색 화이트/블랙(사용자 선택, 기본은 기기 설정).
+- §5 색 조합 표를 원본 이미지와 대조 검수(8행 일치). 원본은 `docs/reference/`(gitignore, 저작권)에 보관. 맨 아래 가려진 행은 여전히 미기재.
+- 백엔드 빌드 확인: JDK 21(Temurin 21.0.13) 설치 후 `gradlew build` → BUILD SUCCESSFUL (Windows `gradlew.bat`, 테스트 통과).
+- `app/` 신설 (Expo SDK 58 + TypeScript): 화면 5개 — 로그인 / 옷장 / 옷 등록 / 추천 요청 / 추천 결과. 백엔드 stub 그대로 연동.
+  - 화이트/블랙 테마 전환(`src/theme.tsx`), 서버 주소는 로그인 화면에서 입력(실기기는 PC IP).
+  - 사용 라이브러리: react-navigation(native-stack), expo-image-picker, @react-native-async-storage/async-storage(사용자 승인 후 추가).
+  - 로그인 토큰·서버 주소·테마 선택은 AsyncStorage에 저장 → 앱을 껐다 켜도 유지.
+  - `tsc --noEmit`, `expo-doctor` 통과. **실기기 end-to-end(MySQL + Expo Go)는 미검증.**
+
 ## 2026.12.15 (기능 정의서 초안 — 방향성)
 
 - `FEATURE_SPEC.md` 신설: 옷 분석(AI 1회 → 사용자 확정) / 날씨 / 규칙 점수 추천 / 가상 피팅(3단계 스파이크) 동작·기술 후보 정의.
