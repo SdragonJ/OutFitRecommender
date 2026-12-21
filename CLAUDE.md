@@ -9,11 +9,19 @@
 `app`(React Native + Expo) + `back`(Spring Boot, Java 21, Gradle) + 로컬 MySQL(`outfit`).
 옷 사진 원본은 S3, DB엔 URL·태그. 목표·범위는 [PROJECT_GOALS.md](./PROJECT_GOALS.md) 참고.
 
+## 작업 전 필수 — 기능 정의서
+
+**기능을 구현하기 전에 반드시 [FEATURE_SPEC.md](./FEATURE_SPEC.md)를 읽고 따릅니다.**
+- 동작 방식, 기술 선택, 개발 단계(§9)와 완료 조건이 정해져 있습니다. 단계를 건너뛰지 않습니다.
+- 결정 표(§8)에서 `제안`/`미정`인 항목은 확정된 것으로 취급하지 않습니다.
+- 문서에 없는 기능·라이브러리·외부 서비스는 구현 전에 사용자에게 먼저 제안합니다.
+
 ## 문서 지도 — 어떤 변경이면 어떤 문서를 갱신하는지
 
 | 변경 종류 | 갱신할 문서 |
 |---|---|
 | **모든 의미 있는 작업** | `DEV_LOG.md` (예외 없음, 최신 항목이 맨 위) |
+| 기능 동작·기술 선택·결정(§8) 변경 | `FEATURE_SPEC.md` |
 | API 엔드포인트 추가/변경 | `API.md` |
 | DB 테이블/컬럼 추가/변경 | `DB_SCHEMA.md` + `back/db/schema/*.sql` (ER·목록·상세 표까지) |
 | 업무 순서·화면 흐름 변경 | `BUSINESS_FLOW.md` |
