@@ -69,9 +69,10 @@ public class RecommendationService {
         List<Clothes> shoes = confirmed(userId, Category.SHOES);
         List<Clothes> outers = confirmed(userId, Category.OUTER);
 
-        if (tops.isEmpty() || bottoms.isEmpty() || shoes.isEmpty()) {
+        // 신발은 선택: 없어도 상의+하의만으로 추천한다 (신발 사진을 안 올리는 경우가 많아서).
+        if (tops.isEmpty() || bottoms.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
-                    "추천에 필요한 옷이 부족합니다 (상의·하의·신발 각 1벌 이상 확정 필요)");
+                    "추천에 필요한 옷이 부족합니다 (상의·하의 각 1벌 이상 확정 필요)");
         }
         boolean withOuter = w.temp() <= OUTER_TEMP_THRESHOLD && !outers.isEmpty();
 
@@ -93,7 +94,9 @@ public class RecommendationService {
 
             addItem(items, itemDtos, reco.getId(), setNo, Category.TOP, tops.get(i % tops.size()));
             addItem(items, itemDtos, reco.getId(), setNo, Category.BOTTOM, bottoms.get(i % bottoms.size()));
-            addItem(items, itemDtos, reco.getId(), setNo, Category.SHOES, shoes.get(i % shoes.size()));
+            if (!shoes.isEmpty()) {
+                addItem(items, itemDtos, reco.getId(), setNo, Category.SHOES, shoes.get(i % shoes.size()));
+            }
             if (withOuter) {
                 addItem(items, itemDtos, reco.getId(), setNo, Category.OUTER, outers.get(i % outers.size()));
             }
@@ -147,6 +150,7 @@ public class RecommendationService {
         return clothesRepo.findByUserIdAndConfirmedAndCategory(userId, "Y", category);
     }
 
+    /** 서로 다른 조합을 만들 수 있는 세트 수의 상한 (비어 있는 목록은 무시). */
     private int maxDistinct(List<?> a, List<?> b, List<?> c) {
         return Math.max(1, Math.max(a.size(), Math.max(b.size(), c.size())));
     }

@@ -12,24 +12,28 @@ OutFitRecommender 실행 방법
 ----------------------
 - JDK 21, Node.js 20+, MySQL 8
 - 스마트폰에 Expo Go 앱 설치 (QR 데모용), PC와 같은 Wi-Fi
-- 키/설정 (커밋 금지): back/src/main/resources/application-local.yml
-    DB 접속정보, AWS S3 키, VISION_API_KEY, WEATHER_API_KEY, 소셜 로그인 시크릿
+- 키/설정 (커밋 금지): back/src/main/resources/application-local.yml  (.example 을 복사해서 만든다)
+    spring.datasource.password           : 로컬 MySQL root 비밀번호
+    outfit.vision.provider / api-key     : claude + Anthropic API 키 (옷 사진 분석). stub 이면 키 없이 가짜 분석
+    (그 외 날씨 키, 소셜 로그인 시크릿은 아직 미사용)
+- Anthropic API 키는 Console(platform.claude.com)에서 발급. claude.ai 구독(Pro 등)과는 결제가 별개이고, 크레딧 충전 필요.
+  Console 에서 월 지출 한도를 걸어 두면 안전하다. 앱 안에는 하루 분석 한도(사용자 20장 / 전체 200장)가 따로 있다.
 
 
 1. DB (최초 1회 또는 스키마 갱신 시)
 -----------------------------------
 cd C:\Project\OutFitRecommender\back
-.\scripts\setup-mysql.ps1
+.\scripts\setup-mysql.ps1          (비밀번호를 물어본다. 모든 SQL 이 IF NOT EXISTS 라 여러 번 실행해도 안전)
+   * 04_usage.sql(ai_usage 테이블)이 없으면 사진 올릴 때 오류가 난다.
 
 
 2. 백엔드 (Spring Boot)
 ----------------------
 cd C:\Project\OutFitRecommender\back
-gradlew bootRun --args="--spring.profiles.active=local"
-   (DB 접속정보는 application-local.yml 에. 없으면 root/빈 비번으로 시도)
+PowerShell:  .\gradlew.bat bootRun --args='--spring.profiles.active=local'
+   (local 프로파일을 꼭 켜야 application-local.yml 의 DB 비번·AI 키가 읽힌다)
 
-확인: http://localhost:8082/api/health
-      -> {"status":"ok","db":"up"} 나오면 정상.
+확인: http://localhost:8082/actuator/health  ->  {"status":"UP"}
       로그인: POST /api/auth/login  { "provider":"kakao", "accessToken":"아무값" }  (현재 stub)
 
 
@@ -45,6 +49,8 @@ npx expo start
 참고
 ----
 - 앱 -> Back 호출 주소: http://<PC 로컬 IP>:8082
-  (실기기에서는 localhost 가 안 됨. ipconfig 로 PC IP 확인 후 app/src/api 설정에 입력)
+  개발 중에는 앱이 Metro(PC:8081) 접속 주소에서 PC IP 를 자동 감지해 로그인 화면 서버 주소에 채워준다.
+  (--tunnel 모드면 자동 감지 안 됨 -> 직접 입력. Windows 방화벽에서 8082 허용 필요할 수 있음)
+- 폰과 PC 는 같은 Wi-Fi. Expo Go 는 최신 버전(SDK 58 지원)이어야 한다.
 - DB: database 이름 outfit, localhost:3306
 - API 목록: API.md / DB: DB_SCHEMA.md

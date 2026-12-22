@@ -4,6 +4,24 @@
 
 ---
 
+## 2026.12.21 (문서 갱신 점검 훅)
+
+- `.claude/settings.json` 에 Stop 훅 추가, 스크립트는 `.claude/hooks/check-docs.sh`(순수 bash, jq 불필요).
+- 동작: 응답 종료 직전에 `git status` 로 `back/`·`app/` 코드 변경(.md·빌드 산출물·`node_modules`·`uploads`·`package-lock.json` 제외)이 있는데 `DEV_LOG.md` 변경이 없으면 종료를 막고 문서 갱신을 요청. 같은 응답에서 재호출되면(`stop_hook_active`) 통과시켜 무한 루프를 막음.
+- 시험: 임시 git 저장소로 6개 시나리오(변경 없음 / 코드만 변경 / 재호출 / 코드+로그 / .md 만 / 한글·공백 파일명) 모두 의도대로 확인. 실제 Claude Code 세션에서의 발화는 새 세션에서 확인 필요.
+- `CLAUDE.md` 문서 지도 아래에 훅 설명 추가, `STRUCTURE.md` 폴더 구조에 `.claude/` 반영.
+
+---
+
+## 2026.12.21 (추천에서 신발 선택으로 + 문서 정리)
+
+- `RecommendationService`: 추천 필수 옷을 상의·하의로 완화(D8). 신발이 없으면 세트에서 빼고, 아우터는 기존대로 기온이 낮을 때만 포함. 부족하면 422 메시지는 "상의·하의 각 1벌 이상 확정 필요".
+- 문서 갱신(CLAUDE.md 문서 지도 기준): `DB_SCHEMA.md`(`ai_usage`), `BUSINESS_FLOW.md`(옷 등록 흐름·시퀀스), `STRUCTURE.md`(새 클래스·`04_usage.sql`), `FEATURE_SPEC.md`(§2 동작, §4 신발 선택, 결정 D8~D12), `API.md`(추천 조건), `PROJECT_GOALS.md`(§2·§5·§7), `README.md`(현황), `실행.txt`(API 키·local 프로파일·자동 서버 주소).
+- 결정 대기(`FEATURE_SPEC` §8): D11 색 조합표 "표에 없음" 점수 통일 + 데님 하의 칸 추가, D12 앱 디자인 개선 방향.
+- 다음 작업 순서: A) 실사진 검증 + 분석 결과 필드 확장(두께·격식 등) → B) 날씨(기상청) → C) 추천 점수 엔진 → D) 디자인 → E) 소셜 로그인·설치형 앱 등.
+
+---
+
 ## 2026.12.21 (옷 사진 AI 분석 + 사용량 한도)
 
 - **Claude API 연동** (D3): `ClaudeVisionService`(`outfit.vision.provider=claude`, 모델 `claude-haiku-5-5`). 사진 1장당 호출 1회, JSON 스키마 구조화 출력으로 "사람 수 + 옷별 종류·색·위치" 를 받는다. 키가 없거나 provider 가 stub 이면 기존처럼 가짜 분석(`StubVisionService`).

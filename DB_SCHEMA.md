@@ -5,10 +5,11 @@
 > DB 스키마가 변경되면 `back/db/schema/*.sql`과 **이 파일을 함께** 수정합니다.
 > 업무 흐름은 [BUSINESS_FLOW.md](./BUSINESS_FLOW.md), API는 [API.md](./API.md)를 보세요.
 
-- 스키마 파일: `back/db/schema/00_database.sql`, `01_users.sql`, `02_clothes.sql`, `03_recommendation.sql` (작성됨)
+- 스키마 파일: `back/db/schema/00_database.sql`, `01_users.sql`, `02_clothes.sql`, `03_recommendation.sql`, `04_usage.sql` (작성됨, 로컬 DB 적용 완료)
 - 적용 스크립트: `back/scripts/setup-mysql.ps1` (작성됨)
 - JPA 는 `ddl-auto: validate` — 테이블은 위 SQL 로만 만들고 앱은 매핑만 검증
-- 초안 상태 — DB 적용/검증은 아직 안 함 (JDK·MySQL 없는 환경)
+- 로컬 MySQL 에 `setup-mysql.ps1` 로 적용하고 백엔드 기동(`ddl-auto: validate` 통과)까지 확인함 (2026.12.21)
+- `ai_usage` 는 JPA 엔티티 없이 `JdbcTemplate` 으로만 접근한다 (validate 대상 아님)
 
 ---
 
@@ -20,6 +21,7 @@ erDiagram
     users ||--o{ recommendation : "user_id"
     recommendation ||--|{ recommendation_item : "recommendation_id"
     clothes ||--o{ recommendation_item : "clothes_id"
+    users ||--o{ ai_usage : "user_id"
 ```
 
 ---
@@ -32,6 +34,7 @@ erDiagram
 | `clothes` | 등록된 옷 1벌 (사진 URL + 메타데이터) | 🟡 SQL·엔티티 작성 (DB 미적용) |
 | `recommendation` | 추천 요청 1건 (상황·분위기·날씨) | 🟡 SQL·엔티티 작성 (DB 미적용) |
 | `recommendation_item` | 추천 결과 옷 1개 (세트 번호 + 슬롯) | 🟡 SQL·엔티티 작성 (DB 미적용) |
+| `ai_usage` | AI 사진 분석 하루 사용량 (사용자·날짜별 횟수) | ✅ 적용 완료 |
 
 카테고리·슬롯 값은 별도 코드 테이블 없이 애플리케이션 상수로 관리한다(MVP 단순화).
 
@@ -106,3 +109,16 @@ UNIQUE: `(recommendation_id, set_no, slot)` — 한 세트에서 슬롯당 옷 1
 | 날짜 | 내용 |
 |------|------|
 | 2026.08.31 | 문서 최초 작성 — `users` / `clothes` / `recommendation` / `recommendation_item` 4테이블 초안 |
+
+### 3-5. `ai_usage`
+
+AI(유료 API) 하루 사용량 제한용. 사용자별 / 서버 전체 하루 한도를 계산한다 (`outfit.vision.daily-limit-per-user`, `daily-limit-total`).
+
+| 컬럼 | 타입 | 키 | 설명 |
+|------|------|----|------|
+| user_id | BIGINT | PK(with usage_date) | 사용자 (`users.id`, FK 없음) |
+| usage_date | DATE | PK(with user_id) | 사용한 날짜 (Asia/Seoul 기준) |
+| call_count | INT | | 그날 AI 분석 호출 횟수 (기본 0) |
+
+- 인덱스: `idx_ai_usage_date(usage_date)` — 서버 전체 합계 조회용
+- 호출 직전에 +1 (`INSERT ... ON DUPLICATE KEY UPDATE`), AI 호출이 우리 쪽 잘못 없이 실패하면 −1 로 되돌린다.

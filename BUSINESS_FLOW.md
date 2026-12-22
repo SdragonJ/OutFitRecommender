@@ -30,7 +30,7 @@ flowchart LR
 
 **핵심 원칙**
 1. 옷장은 **사용자별 개인 데이터** → 로그인 필수.
-2. 옷 등록 시 Vision API는 **1회만** 호출(카테고리 제안). 완전 자동 아님 — **AI 제안 + 사용자 확정**.
+2. 옷 등록 시 AI(Claude)는 사진당 **1회만** 호출(사람 수 + 옷별 종류·색·위치). 완전 자동 아님 — **AI 제안 + 사용자 확정(확인 화면)**. 하루 사용량 한도가 있다.
 3. 추천 입력은 자유 텍스트보다 **버튼 선택형**(회사/소개팅/운동/여행 등)이 기본.
 4. 코디는 **옷장에 실제로 있는 옷**으로만 구성한다.
 5. 사진 원본은 S3, DB엔 URL·태그만.
@@ -47,10 +47,11 @@ flowchart LR
 ### Step 1. 옷 등록
 | 순서 | 업무 | 화면 | 테이블 / 외부 |
 |------|------|------|---------------|
-| 1-1 | 사진 촬영 / 갤러리 선택 | 옷 등록 | (기기) |
-| 1-2 | 원본 업로드 | 옷 등록 | S3 |
-| 1-3 | AI 카테고리 제안 | 옷 등록 | Vision API |
-| 1-4 | 사용자 확정 + 색상/계절 태그(선택) | 옷 등록 | `clothes` INSERT |
+| 1-1 | 사진 촬영 / 갤러리 선택 (옷만 펼친 사진, 입은 사진 모두 가능) | 옷 등록 | (기기) |
+| 1-2 | 서버가 사진을 줄여서 AI 분석 (하루 한도 확인 → 초과 시 429) | 옷 등록 | `ai_usage`, Claude API |
+| 1-3 | 사람이 2명 이상이면 **거절**, 옷을 못 찾으면 거절 → "다시 올려 주세요" | 옷 등록 | — |
+| 1-4 | 옷이 여러 벌(상의+하의 등)이거나 입은 사진이면 옷마다 **잘라서** 한 건씩 저장 (미확정) | (백엔드) | 로컬 저장, `clothes` INSERT |
+| 1-5 | 확인 화면: 옷별 종류·색·계절을 사용자가 확정(또는 "이 옷 빼기") | 옷 등록 | `clothes` UPDATE (confirmed=Y) |
 
 ### Step 2. 추천 요청 (대화형)
 | 순서 | 업무 | 화면 | 테이블 / 외부 |
@@ -63,7 +64,7 @@ flowchart LR
 ### Step 3. 추천 결과
 | 순서 | 업무 | 화면 |
 |------|------|------|
-| 3-1 | 코디 1~3세트 표시 (상의+하의+아우터+신발 썸네일) | 추천 결과 |
+| 3-1 | 코디 1~3세트 표시 (상의+하의 + 신발(있으면) + 아우터(추울 때) 썸네일) | 추천 결과 |
 | 3-2 | "다른 조합 보기" | 추천 결과 (다음 세트) |
 | 3-3 | (선택) "가상 피팅 미리보기" | MVP 이후 |
 
@@ -76,19 +77,26 @@ sequenceDiagram
   participant U as 사용자
   participant APP as App
   participant BE as Back
-  participant S3 as S3
-  participant VIS as Vision API
+  participant ST as 저장소(로컬)
+  participant AI as Claude API
 
-  U->>APP: 사진 촬영
+  U->>APP: 사진 촬영 / 선택
   APP->>BE: POST /api/clothes (이미지)
-  BE->>S3: 원본 업로드
-  BE->>VIS: 카테고리 분류 요청 (1회)
-  VIS-->>BE: 카테고리 + 확신도
-  BE-->>APP: { imageUrl, aiCategory, aiConfidence }
-  APP->>U: "상의로 보여요" 제안
-  U->>APP: 확정 / 수정
-  APP->>BE: PATCH /api/clothes/{id} (확정 카테고리·태그)
-  BE->>BE: clothes 저장 (confirmed = Y)
+  BE->>BE: 하루 사용량 한도 확인 (초과 → 429)
+  BE->>BE: 사진 축소 (긴 변 1024px)
+  BE->>AI: 분석 요청 (1회): 사람 수 + 옷별 종류·색·위치
+  AI-->>BE: JSON 결과
+  alt 사람 2명 이상 / 옷 없음
+    BE-->>APP: 422 + 사유 ("다시 올려 주세요")
+  else 정상
+    BE->>BE: 옷마다 잘라서 저장 (여러 벌이면 여러 건)
+    BE->>ST: 이미지 저장
+    BE-->>APP: [ { id, imageUrl, aiCategory, color, ... } ] (미확정)
+    APP->>U: 확인 화면 (옷별 카드)
+    U->>APP: 종류·색·계절 확정 / 수정 / 빼기
+    APP->>BE: PATCH /api/clothes/{id} (또는 DELETE)
+    BE->>BE: clothes 저장 (confirmed = Y)
+  end
 ```
 
 ## 4. 시퀀스 — 추천 요청

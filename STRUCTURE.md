@@ -22,7 +22,7 @@ flowchart LR
 
   subgraph Ext["외부"]
     S3[("S3<br/>옷 사진 원본")]
-    VIS["Vision API<br/>(카테고리 분류)"]
+    VIS["Claude API<br/>(옷 사진 분석)"]
     WX["날씨 API"]
     LOGIN["소셜 로그인"]
   end
@@ -64,7 +64,7 @@ flowchart LR
 |------|-----------|------|
 | ⓪ 로그인 | `screens/LoginScreen` | 소셜 로그인 1종 |
 | ① 옷장 | `screens/ClosetScreen` | 카테고리 탭 + 그리드 |
-| ② 옷 등록 | `screens/ClothesAddScreen` | 카메라/갤러리 → 업로드 → AI 제안 + 확정 |
+| ② 옷 등록 | `screens/ClothesAddScreen` | 카메라/갤러리 → 업로드 → AI 분석 → 옷별 확인 카드(수정·빼기) → 저장 |
 | ③ 추천 요청 | `screens/RecommendChatScreen` | 버튼 선택형 질문 + 날씨 자동 |
 | ④ 추천 결과 | `screens/RecommendResultScreen` | 세트 1~3개 썸네일 + "다른 조합" |
 
@@ -83,6 +83,9 @@ OutFitRecommender/                  ← 프로젝트 루트 (C:\Project\OutFitRe
 ├── DEV_LOG.md                      ← 날짜별 작업 기록
 ├── 실행.txt                        ← 실행 방법 요약
 ├── CLAUDE.md                       ← AI 에이전트용 안내
+├── .claude/                        ← Claude Code 프로젝트 설정
+│   ├── settings.json               ← Stop 훅 등록 (문서 갱신 점검)
+│   └── hooks/check-docs.sh         ← 코드는 바뀌었는데 DEV_LOG.md 가 안 바뀌면 종료를 막고 알림
 ├── .gitignore
 ├── app/                            ← React Native + Expo 앱  [골격 착수]
 │   ├── package.json
@@ -101,7 +104,8 @@ OutFitRecommender/                  ← 프로젝트 루트 (C:\Project\OutFitRe
     │       ├── 00_database.sql     ← DB 생성
     │       ├── 01_users.sql
     │       ├── 02_clothes.sql
-    │       └── 03_recommendation.sql   ← recommendation + recommendation_item
+    │       ├── 03_recommendation.sql   ← recommendation + recommendation_item
+    │       └── 04_usage.sql        ← ai_usage (AI 하루 사용량)
     ├── scripts/
     │   └── setup-mysql.ps1         ← DB·스키마 적용 (PowerShell)
     └── src/main/
@@ -113,11 +117,14 @@ OutFitRecommender/                  ← 프로젝트 루트 (C:\Project\OutFitRe
         │   ├── dto/                ← AuthDtos, ClothesDtos, RecommendationDtos
         │   ├── repository/         ← User/Clothes/Recommendation/RecommendationItem Repository
         │   └── service/            ← ClothesService, RecommendationService,
-        │                              StorageService→LocalStorageService, VisionService→StubVisionService,
+        │                              ImageProcessor(사진 축소·자르기), AiUsageService(AI 하루 한도),
+        │                              StorageService→LocalStorageService,
+        │                              VisionService→ClaudeVisionService(claude) / StubVisionService(stub),
         │                              WeatherService→StubWeatherService, AuthService→StubAuthService
         └── resources/
             ├── application.yml
-            └── application-local.yml.example   ← DB·S3·외부 키 템플릿 (실제 파일은 gitignore)
+            ├── application-local.yml.example   ← DB·AI 키 등 템플릿 (실제 application-local.yml 은 gitignore)
+            └── application-local.yml           ← (로컬 전용) DB 비번 + Claude API 키
 ```
 
 > 미정 항목(로그인 종류·Vision·날씨·S3)은 `xxxService` 인터페이스 + `StubXxx` 구현으로만 두고,
