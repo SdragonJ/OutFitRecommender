@@ -21,12 +21,12 @@ export function Button({
       style={[
         styles.button,
         secondary
-          ? { borderWidth: 1, borderColor: colors.border }
+          ? { borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface }
           : { backgroundColor: colors.primary },
         disabled && { opacity: 0.4 },
       ]}
     >
-      <Text style={{ color: secondary ? colors.text : colors.onPrimary, fontWeight: '600', fontSize: 16 }}>
+      <Text style={{ color: secondary ? colors.text : colors.onPrimary, fontWeight: '700', fontSize: 16 }}>
         {title}
       </Text>
     </Pressable>
@@ -34,7 +34,18 @@ export function Button({
 }
 
 /** 선택 버튼(칩). 선택되면 강조색으로 채워짐. */
-export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress: () => void }) {
+export function Chip({
+  label,
+  selected,
+  onPress,
+  dot,
+}: {
+  label: string;
+  selected?: boolean;
+  onPress: () => void;
+  /** 옷 색 고르기처럼 글자 앞에 실제 색을 보여 줄 때 */
+  dot?: string;
+}) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -43,10 +54,11 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
         styles.chip,
         selected
           ? { backgroundColor: colors.primary, borderColor: colors.primary }
-          : { borderColor: colors.border },
+          : { borderColor: colors.border, backgroundColor: colors.surface },
       ]}
     >
-      <Text style={{ color: selected ? colors.onPrimary : colors.text }}>{label}</Text>
+      {dot && <View style={[styles.dot, { backgroundColor: dot }]} />}
+      <Text style={{ color: selected ? colors.onPrimary : colors.text, fontWeight: selected ? '700' : '400' }}>{label}</Text>
     </Pressable>
   );
 }
@@ -70,7 +82,8 @@ export function ThemeSwitch() {
 }
 
 const styles = StyleSheet.create({
-  button: { paddingVertical: 14, borderRadius: 12, alignItems: 'center' },
-  chip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, borderWidth: 1 },
+  button: { paddingVertical: 14, borderRadius: 18, alignItems: 'center' },
+  chip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, borderWidth: 1.5, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1, borderColor: '#BBBBBB' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

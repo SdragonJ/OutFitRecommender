@@ -42,11 +42,13 @@
 사진을 AI 로 분석해서 **옷 한 벌마다 한 건**을 만든다 (전부 `confirmed: false`, 앱 확인 화면에서 `PATCH` 로 확정).
 - 입은 사진이거나 옷이 여러 벌(상의+하의 등)이면 옷마다 잘라서 각각 저장 → 배열에 여러 건.
 - `aiCategory`·`color` 는 AI 제안값으로 미리 채워진다 (`color` 는 앱 색 팔레트 값, 판단 불가면 없음).
+- `cutoutUrl` 은 배경을 지운 투명 PNG. 배경 제거를 못 했으면(모델 없음/신뢰 못 할 결과/신발 등) 필드가 없다 → 앱은 `imageUrl` 사용.
+- 옷마다 `subType`, `pattern`(SOLID/STRIPE/CHECK/PRINT), `warmth`(1~5), `formality`(1~5)도 AI 제안값으로 담긴다. `PATCH /api/clothes/{id}` 로 고칠 수 있다(범위 밖이면 400).
 - `category`/`color`/`season` 은 옷이 1벌일 때만 반영된다 (`category` 를 보내면 바로 확정).
 
 응답 `201`:
 ```json
-[ { "id": 12, "imageUrl": "http://.../files/ab12.jpg", "color": "NAVY",
+[ { "id": 12, "imageUrl": "http://.../files/ab12.jpg", "cutoutUrl": "http://.../files/ab12c.png", "color": "NAVY",
     "aiCategory": "TOP", "aiConfidence": 0.93, "confirmed": false },
   { "id": 13, "imageUrl": "http://.../files/cd34.jpg", "color": "BLACK",
     "aiCategory": "BOTTOM", "aiConfidence": 0.88, "confirmed": false } ]
@@ -61,6 +63,28 @@
 | 429 | 하루 분석 한도 초과 (사용자별 `daily-limit-per-user`, 서버 전체 `daily-limit-total`) |
 | 502 / 503 | AI 서비스 호출 실패 / AI 키 미설정 |
 
+#### `POST /api/clothes/{id}/garment`
+
+캐릭터에 입힐 옷 그림. 저장된 것이 있으면 바로, 없으면 AI 로 그려서 저장한다(10초 안팎, 하루 분석 한도에서 1회 차감).
+
+응답 `200`: `{ "garmentSvg": "<g ...>...</g>" }` (600x1060 좌표의 SVG 조각, 바깥 `<svg>` 없음)
+오류: `403` 남의 옷, `404` 없음, `422` 종류 미확정, `429` 하루 한도, `502` 생성 실패, `503` `vision.provider` 가 claude 아님.
+추천 응답의 `clothes` 에도 `garmentSvg` 가 담긴다(아직 안 그렸으면 `null`).
+
+> 추천 요청의 `prefs`(선택): `{ "pattern": "ANY|ONE|SOLID", "jeans": "MORE|NORMAL|LESS", "colors": ["CREAM"] }`. 없으면 `ONE`·`NORMAL`·빈 목록.
+
+> `GET /api/characters/{A|B}` → 기본 캐릭터 JPEG(인증 없음). `GET /api/recommendations/home-image?character=A` → `{ "imageUrl": "" 또는 최근 착용 이미지 }`.
+
+> `POST /api/recommendations/{id}/image?setNo=1&character=A|B` → `{ "imageUrl": "..." }`. 처음에는 생성(20초 안팎), 이후 저장본. 키 없음 `503`, 한도 `429`, 생성 실패 `502`. 옷 사진이 Google 로 전송된다.
+
+> 옷 목록·등록 응답의 `box`는 사진 속 옷 위치 `[x1,y1,x2,y2]`(0~1 비율). 같은 사진의 옷들은 `imageUrl` 이 같다. `cutoutUrl` 은 새 등록에서는 비어 있다.
+
+> 옷 목록·등록 응답에는 그려 둔 옷이 있으면 `garmentSvg` 가 포함된다.
+
+> "다른 조합 보기"는 `seen`(이미 본 `recommendationId` 배열)을 함께 보낸다. 그 상의+하의 조합은 빠지고, 남은 조합이 없으면 `422`.
+
+> 추천 요청의 `lat`·`lon` 은 선택(없으면 서울). 응답 `weather.desc` 예: `흐림, -2~8℃, 체감 7℃`. 날씨 조회에 실패하면 `weather` 가 `null`.
+
 #### `POST /api/recommendations`
 
 필요 조건: 확정(`confirmed`)된 **상의·하의 각 1벌 이상**. 신발·아우터는 선택 (신발이 없으면 세트에서 빠지고, 아우터는 기온이 낮을 때만 포함). 모자라면 `422` + `message`.
@@ -73,7 +97,7 @@
   "weather": { "temp": 24, "desc": "맑음" },
   "sets": [
     { "setNo": 1, "items": [
-      { "slot": "TOP",    "clothes": { "id": 3,  "imageUrl": "..." } },
+      { "slot": "TOP",    "clothes": { "id": 3,  "imageUrl": "...", "cutoutUrl": "..." } },
       { "slot": "BOTTOM", "clothes": { "id": 8,  "imageUrl": "..." } },
       { "slot": "SHOES",  "clothes": { "id": 15, "imageUrl": "..." } }
     ] }

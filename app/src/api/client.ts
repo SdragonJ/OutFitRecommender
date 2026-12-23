@@ -1,5 +1,6 @@
 // 백엔드 호출 래퍼 (fetch). 엔드포인트는 API.md 기준.
-import { Category, Clothes, LoginResponse, RecommendationResponse, Season } from '../types';
+import { loadPrefs } from '../prefs';
+import { Category, Clothes, LoginResponse, Pattern, RecommendationResponse, Season } from '../types';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -96,20 +97,42 @@ export const api = {
     serverUrl: string,
     token: string,
     id: number,
-    patch: { category?: Category; color?: string; season?: Season },
+    patch: {
+      category?: Category;
+      color?: string;
+      season?: Season;
+      subType?: string;
+      pattern?: Pattern;
+      warmth?: number;
+      formality?: number;
+    },
   ) => request<Clothes>(serverUrl, `/api/clothes/${id}`, { method: 'PATCH', token, json: patch }),
 
   deleteClothes: (serverUrl: string, token: string, id: number) =>
     request<void>(serverUrl, `/api/clothes/${id}`, { method: 'DELETE', token }),
 
+  // 캐릭터에 입힐 옷 그림. 처음이면 서버가 AI 로 그려서 10초 안팎 걸린다.
+  drawGarment: (serverUrl: string, token: string, clothesId: number) =>
+    request<{ garmentSvg: string }>(serverUrl, `/api/clothes/${clothesId}/garment`, { method: 'POST', token }),
+
+  /** 코디를 캐릭터에 입힌 이미지. 처음이면 20초 안팎 걸린다. */
+  outfitImage: (serverUrl: string, token: string, id: number, setNo: number, character: string) =>
+    request<{ imageUrl: string }>(serverUrl, `/api/recommendations/${id}/image?setNo=${setNo}&character=${character}`, {
+      method: 'POST',
+      token,
+    }),
+
+  homeImage: (serverUrl: string, token: string, character: string) =>
+    request<{ imageUrl: string }>(serverUrl, `/api/recommendations/home-image?character=${character}`, { token }),
+
   getRecommendation: (serverUrl: string, token: string, id: number) =>
     request<RecommendationResponse>(serverUrl, `/api/recommendations/${id}`, { token }),
 
-  recommend: (serverUrl: string, token: string, place: string, mood: string) =>
+  recommend: async (serverUrl: string, token: string, place: string, mood: string, coords?: { lat: number; lon: number }, seen?: number[]) =>
     request<RecommendationResponse>(serverUrl, '/api/recommendations', {
       method: 'POST',
       token,
-      json: { place, mood },
+      json: { place, mood, ...coords, seen, prefs: await loadPrefs() },
     }),
 };
 

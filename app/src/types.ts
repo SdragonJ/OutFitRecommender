@@ -32,11 +32,47 @@ export const COLOR_LABEL: Record<string, string> = {
   MID_DENIM: '중청',
 };
 
+export const COLOR_HEX: Record<string, string> = {
+  WHITE: '#FFFFFF',
+  BLACK: '#222222',
+  GREY: '#9A9A9F',
+  BEIGE: '#D9C3A0',
+  CREAM: '#FBF1D5',
+  YELLOW_BEIGE: '#E3C27A',
+  BROWN: '#7A5138',
+  KHAKI: '#7D7B52',
+  NAVY: '#25345C',
+  LIGHT_DENIM: '#A9CDEE',
+  MID_DENIM: '#5B7FAE',
+};
+
+export type Pattern = 'SOLID' | 'STRIPE' | 'CHECK' | 'PRINT';
+
+export const PATTERN_LABEL: Record<Pattern, string> = {
+  SOLID: '무지',
+  STRIPE: '스트라이프',
+  CHECK: '체크',
+  PRINT: '프린트',
+};
+
+// 1~5 단계 (백엔드 warmth / formality)
+export const WARMTH_LABEL: Record<number, string> = { 1: '아주 얇음', 2: '얇음', 3: '보통', 4: '두꺼움', 5: '패딩급' };
+export const FORMALITY_LABEL: Record<number, string> = { 1: '운동복', 2: '편한 옷', 3: '캐주얼', 4: '단정', 5: '정장' };
+
 export interface Clothes {
   id: number;
   imageUrl: string;
+  /** 사진 속 옷 위치 [x1,y1,x2,y2] (0~1). 있으면 imageUrl 은 자르지 않은 원본 */
+  box?: number[];
+  /** 배경을 지운 투명 PNG. 없으면(null/undefined) imageUrl 을 쓴다. */
+  cutoutUrl?: string;
+  garmentSvg?: string;
   category?: Category;
   color?: string;
+  subType?: string;
+  pattern?: Pattern;
+  warmth?: number;
+  formality?: number;
   season?: Season;
   aiCategory?: Category;
   aiConfidence?: number;
@@ -53,6 +89,9 @@ export interface RecommendationResponse {
   weather: { temp: number; desc: string } | null;
   sets: {
     setNo: number;
-    items: { slot: Category; clothes: { id: number; imageUrl: string | null } }[];
+    items: {
+      slot: Category;
+      clothes: { id: number; imageUrl: string | null; cutoutUrl?: string | null; garmentSvg?: string | null; subType?: string | null; warmth?: number | null };
+    }[];
   }[];
 }

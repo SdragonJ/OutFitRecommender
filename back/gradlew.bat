@@ -17,6 +17,8 @@
 @rem
 
 @if "%DEBUG%"=="" @echo off
+@rem Show Korean server logs correctly (UTF-8 console).
+chcp 65001 >nul
 @rem ##########################################################################
 @rem
 @rem  Gradle startup script for Windows

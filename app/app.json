@@ -20,6 +20,9 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      ["expo-location", { "locationWhenInUsePermission": "날씨에 맞는 코디를 추천하려고 현재 위치를 사용해요." }]
+    ]
   }
 }

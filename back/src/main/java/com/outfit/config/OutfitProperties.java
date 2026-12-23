@@ -12,6 +12,8 @@ public class OutfitProperties {
 
     private Storage storage = new Storage();
     private Vision vision = new Vision();
+    private Cutout cutout = new Cutout();
+    private Image image = new Image();
     private Weather weather = new Weather();
     private Auth auth = new Auth();
 
@@ -29,6 +31,44 @@ public class OutfitProperties {
 
     public void setVision(Vision vision) {
         this.vision = vision;
+    }
+
+    public Image getImage() {
+        return image;
+    }
+
+    public void setImage(Image image) {
+        this.image = image;
+    }
+
+    /** 캐릭터 착용 이미지 생성 (D19, Gemini). 키가 없으면 기능이 꺼진다. */
+    public static class Image {
+        private String apiKey;
+        private String model = "gemini-nano-banana-3";
+
+        public String getApiKey() {
+            return apiKey;
+        }
+
+        public void setApiKey(String apiKey) {
+            this.apiKey = apiKey;
+        }
+
+        public String getModel() {
+            return model;
+        }
+
+        public void setModel(String model) {
+            this.model = model;
+        }
+    }
+
+    public Cutout getCutout() {
+        return cutout;
+    }
+
+    public void setCutout(Cutout cutout) {
+        this.cutout = cutout;
     }
 
     public Weather getWeather() {
@@ -121,6 +161,17 @@ public class OutfitProperties {
         /** AI 에 보내기 전 사진을 이 길이(px, 긴 변) 이하로 줄인다. 비용 절감 + 좌표 일치. */
         private int maxImageEdge = 1024;
 
+        /** 캐릭터에 입힐 옷 그림을 그리는 모델 (D15). */
+        private String garmentModel = "claude-sonnet-5-6";
+
+        public String getGarmentModel() {
+            return garmentModel;
+        }
+
+        public void setGarmentModel(String garmentModel) {
+            this.garmentModel = garmentModel;
+        }
+
         public String getProvider() {
             return provider;
         }
@@ -167,6 +218,39 @@ public class OutfitProperties {
 
         public void setMaxImageEdge(int maxImageEdge) {
             this.maxImageEdge = maxImageEdge;
+        }
+    }
+
+    public static class Cutout {
+        /** false 면 배경 제거를 건너뛴다. */
+        private boolean enabled = true;
+        /** 옷만 찍은 사진용 U2Net-P ONNX 모델 경로. 파일이 없으면 해당 사진은 배경 제거 없이 동작. */
+        private String modelPath = "./models/u2netp.onnx";
+        /** 사람이 입은 사진용 옷 분할(U2Net cloth seg) ONNX 모델 경로. 없으면 입은 사진은 배경 제거 없이 동작. */
+        private String clothModelPath = "./models/u2net_cloth_seg.onnx";
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public String getModelPath() {
+            return modelPath;
+        }
+
+        public String getClothModelPath() {
+            return clothModelPath;
+        }
+
+        public void setClothModelPath(String clothModelPath) {
+            this.clothModelPath = clothModelPath;
+        }
+
+        public void setModelPath(String modelPath) {
+            this.modelPath = modelPath;
         }
     }
 

@@ -5,7 +5,7 @@
 > DB 스키마가 변경되면 `back/db/schema/*.sql`과 **이 파일을 함께** 수정합니다.
 > 업무 흐름은 [BUSINESS_FLOW.md](./BUSINESS_FLOW.md), API는 [API.md](./API.md)를 보세요.
 
-- 스키마 파일: `back/db/schema/00_database.sql`, `01_users.sql`, `02_clothes.sql`, `03_recommendation.sql`, `04_usage.sql` (작성됨, 로컬 DB 적용 완료)
+- 스키마 파일: `back/db/schema/00_database.sql`, `01_users.sql`, `02_clothes.sql`, `03_recommendation.sql`, `04_usage.sql`, `05_clothes_cutout.sql`, `06_clothes_garment.sql`, `07_clothes_attributes.sql` (작성됨, 로컬 DB 적용 완료)
 - 적용 스크립트: `back/scripts/setup-mysql.ps1` (작성됨)
 - JPA 는 `ddl-auto: validate` — 테이블은 위 SQL 로만 만들고 앱은 매핑만 검증
 - 로컬 MySQL 에 `setup-mysql.ps1` 로 적용하고 백엔드 기동(`ddl-auto: validate` 통과)까지 확인함 (2026.12.21)
@@ -61,6 +61,13 @@ erDiagram
 | user_id | BIGINT | FK → users | 소유자 |
 | category | VARCHAR(10) | idx | `TOP` / `BOTTOM` / `OUTER` / `SHOES` (사용자 확정값) |
 | image_url | VARCHAR(500) | | S3 객체 URL |
+| `photo_box` | VARCHAR(40) | NULL | 사진 속 옷 위치 (0~1 비율). 08 SQL |
+| cutout_url | VARCHAR(500) | NULL | 배경 제거한 옷 PNG URL (없으면 image_url 사용). 기존 DB 는 `back/db/schema/05_clothes_cutout.sql` 로 추가 |
+| garment_svg | MEDIUMTEXT | NULL | 캐릭터에 입히는 옷 SVG 조각 (AI 생성). 기존 DB 는 `back/db/schema/06_clothes_garment.sql` 로 추가 |
+| sub_type | VARCHAR(30) | NULL | 세부 종류. 기존 DB 는 `back/db/schema/07_clothes_attributes.sql` 로 아래 4개 컬럼 추가 |
+| pattern | VARCHAR(10) | NULL | SOLID / STRIPE / CHECK / PRINT |
+| warmth | TINYINT | NULL | 두께 1~5 |
+| formality | TINYINT | NULL | 격식 1~5 |
 | color | VARCHAR(30) | NULL | 색상 태그 (선택) |
 | season | VARCHAR(10) | NULL | `SPRING` / `SUMMER` / `FALL` / `WINTER` / `ALL` (선택) |
 | ai_category | VARCHAR(10) | NULL | Vision API가 제안한 카테고리 |
@@ -122,3 +129,5 @@ AI(유료 API) 하루 사용량 제한용. 사용자별 / 서버 전체 하루 �
 
 - 인덱스: `idx_ai_usage_date(usage_date)` — 서버 전체 합계 조회용
 - 호출 직전에 +1 (`INSERT ... ON DUPLICATE KEY UPDATE`), AI 호출이 우리 쪽 잘못 없이 실패하면 −1 로 되돌린다.
+
+> `outfit_image`(09 SQL): `user_id` + `cache_key`(캐릭터:옷 id 목록) PK, `image_url`, `created_at`. 착용 이미지 캐시(FEATURE_SPEC D19).

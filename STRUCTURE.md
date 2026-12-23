@@ -66,7 +66,7 @@ flowchart LR
 | ① 옷장 | `screens/ClosetScreen` | 카테고리 탭 + 그리드 |
 | ② 옷 등록 | `screens/ClothesAddScreen` | 카메라/갤러리 → 업로드 → AI 분석 → 옷별 확인 카드(수정·빼기) → 저장 |
 | ③ 추천 요청 | `screens/RecommendChatScreen` | 버튼 선택형 질문 + 날씨 자동 |
-| ④ 추천 결과 | `screens/RecommendResultScreen` | 세트 1~3개 썸네일 + "다른 조합" |
+| ④ 추천 결과 | `screens/RecommendResultScreen` | 캐릭터 선택 + 세트 1~3개(마네킹이 입은 모습 + 썸네일) + "다른 조합" |
 
 ---
 
@@ -91,8 +91,11 @@ OutFitRecommender/                  ← 프로젝트 루트 (C:\Project\OutFitRe
 │   ├── package.json
 │   ├── app.json                    ← Expo 설정
 │   └── src/
-│       ├── screens/                ← Login, Closet, ClothesAdd, RecommendChat, RecommendResult
-│       ├── components/             ← ClothesCard, CategoryTab, ChoiceButton
+│       ├── screens/                ← Login, Home, Settings, Closet, ClothesAdd, RecommendChat, RecommendResult, Preference, ClothesEdit
+│       ├── components/             ← ClothesCard, CategoryTab, ChoiceButton, Avatar(캐릭터+옷 SVG), GarmentThumb(옷 미리보기), ClothesFields(옷 정보 입력)
+│       ├── character.ts            ← 캐릭터(여자·남자) 선택 저장(AsyncStorage)
+│       ├── avatarParts.ts / avatarSvg.ts  ← 캐릭터 SVG 조각 + 옷 합성
+│       ├── warp.ts             ← 체형별 폭 변형 (여자·남자)
 │       ├── navigation/             ← 스택 네비게이터
 │       ├── api/                    ← Back 호출 (axios/fetch 래퍼)
 │       └── types/
@@ -117,7 +120,7 @@ OutFitRecommender/                  ← 프로젝트 루트 (C:\Project\OutFitRe
         │   ├── dto/                ← AuthDtos, ClothesDtos, RecommendationDtos
         │   ├── repository/         ← User/Clothes/Recommendation/RecommendationItem Repository
         │   └── service/            ← ClothesService, RecommendationService,
-        │                              ImageProcessor(사진 축소·자르기), AiUsageService(AI 하루 한도),
+        │                              ImageProcessor(사진 축소·자르기), BackgroundRemover(배경 제거, ONNX), GarmentService(옷 SVG 생성), SvgSanitizer, AiUsageService(AI 하루 한도),
         │                              StorageService→LocalStorageService,
         │                              VisionService→ClaudeVisionService(claude) / StubVisionService(stub),
         │                              WeatherService→StubWeatherService, AuthService→StubAuthService

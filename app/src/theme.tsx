@@ -1,4 +1,4 @@
-// 앱 색 테마: 화이트 / 블랙 (FEATURE_SPEC D7). 기본값은 기기 설정을 따라감.
+// 앱 색 테마: 파스텔 핑크의 밝은/어두운 버전 (FEATURE_SPEC D7, D12). 기본값은 기기 설정을 따라감.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useColorScheme } from 'react-native';
@@ -10,6 +10,8 @@ export type ThemeMode = 'system' | 'light' | 'dark';
 export interface Colors {
   bg: string;
   card: string;
+  surface: string; // 흰 카드·버튼 바탕
+  soft: string; // 옷·캐릭터 뒤 연분홍
   text: string;
   subText: string;
   border: string;
@@ -19,24 +21,28 @@ export interface Colors {
 }
 
 const LIGHT: Colors = {
-  bg: '#FFFFFF',
-  card: '#F4F4F4',
-  text: '#111111',
-  subText: '#6B6B6B',
-  border: '#DDDDDD',
-  primary: '#111111',
+  bg: '#FFFAFB',
+  card: '#FFEAF0',
+  surface: '#FFFFFF',
+  soft: '#FFEAF0',
+  text: '#4A3238',
+  subText: '#9A8288',
+  border: '#F1DFE3',
+  primary: '#FF7F96',
   onPrimary: '#FFFFFF',
   danger: '#C62828',
 };
 
 const DARK: Colors = {
-  bg: '#000000',
-  card: '#1A1A1A',
-  text: '#FFFFFF',
-  subText: '#9A9A9A',
-  border: '#333333',
-  primary: '#FFFFFF',
-  onPrimary: '#000000',
+  bg: '#1B1417',
+  card: '#2B2024',
+  surface: '#2B2024',
+  soft: '#F6DDE4', // 검은 옷이 묻히지 않게 어두운 테마에서도 밝게
+  text: '#FFF4F6',
+  subText: '#B59CA3',
+  border: '#45343A',
+  primary: '#FF8FA3',
+  onPrimary: '#2B1218',
   danger: '#EF5350',
 };
 

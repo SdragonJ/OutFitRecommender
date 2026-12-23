@@ -5,6 +5,7 @@ import com.outfit.domain.Category;
 import com.outfit.domain.Clothes;
 import com.outfit.dto.ClothesDtos.ClothesPatchRequest;
 import com.outfit.repository.ClothesRepository;
+import com.outfit.repository.RecommendationItemRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -26,14 +27,16 @@ public class ClothesService {
     private static final Logger log = LoggerFactory.getLogger(ClothesService.class);
 
     private final ClothesRepository clothesRepo;
+    private final RecommendationItemRepository itemRepo;
     private final StorageService storage;
     private final VisionService vision;
     private final ImageProcessor images;
     private final OutfitProperties props;
 
-    public ClothesService(ClothesRepository clothesRepo, StorageService storage, VisionService vision,
+    public ClothesService(ClothesRepository clothesRepo, RecommendationItemRepository itemRepo, StorageService storage, VisionService vision,
                           ImageProcessor images, OutfitProperties props) {
         this.clothesRepo = clothesRepo;
+        this.itemRepo = itemRepo;
         this.storage = storage;
         this.vision = vision;
         this.images = images;
@@ -41,10 +44,10 @@ public class ClothesService {
     }
 
     /**
-     * 옷 사진 등록 (FEATURE_SPEC §2): 사진 → AI 분석 → 옷별로 (필요하면 잘라서) 저장. 전부 "미확정(confirmed=N)".
+     * 옷 사진 등록 (FEATURE_SPEC §2): 사진 → AI 분석 → 원본 사진 + 옷별 위치 저장. 전부 "미확정(confirmed=N)".
      * <ul>
      *   <li>사람이 2명 이상이면 거절(422) — 한 명만 나오거나 옷만 찍은 사진을 올리게 한다.</li>
-     *   <li>옷이 여러 벌(예: 상의+하의)이거나 입은 사진이면 옷마다 잘라서 각각 한 건으로 저장한다.</li>
+     *   <li>옷이 여러 벌(예: 상의+하의)이면 각각 한 건으로 저장하되 사진은 자르지 않고 함께 쓴다.</li>
      *   <li>종류·색은 AI 제안값으로 미리 채우고, 최종 확정은 앱 확인 화면에서 PATCH 로 한다.</li>
      * </ul>
      * 외부 AI 호출 중에 DB 트랜잭션을 잡고 있지 않도록 이 메서드는 트랜잭션을 걸지 않는다.
@@ -77,25 +80,23 @@ public class ClothesService {
                     "사진에서 옷을 찾지 못했어요. 옷이 잘 보이는 사진으로 다시 올려 주세요.");
         }
 
-        // 입은 사진이거나 옷이 여러 벌이면 옷마다 잘라서 저장, 아니면 (줄인) 사진 그대로 한 장.
-        boolean crop = analysis.peopleCount() == 1 || analysis.items().size() > 1;
+        // 사진은 자르지 않고 그대로 한 장만 저장한다. 옷마다 사진 속 위치(photoBox)를 남긴다.
         boolean single = analysis.items().size() == 1;
-
-        List<String> storedUrls = new ArrayList<>();
-        List<Clothes> rows = new ArrayList<>();
+        String url = storage.store(jpeg, "jpg");
         try {
+            List<Clothes> rows = new ArrayList<>();
             for (VisionService.Item item : analysis.items()) {
-                BufferedImage piece = crop ? images.cropOrNull(fitted, item.box()) : null;
-                byte[] bytes = (piece != null) ? images.toJpeg(piece) : jpeg;
-                String url = storage.store(bytes, "jpg");
-                storedUrls.add(url);
-
                 Clothes c = new Clothes();
                 c.setUserId(userId);
                 c.setImageUrl(url);
+                c.setPhotoBox(PhotoBox.of(item.box(), fitted.getWidth(), fitted.getHeight()));
                 c.setAiCategory(item.category());
                 c.setAiConfidence(BigDecimal.valueOf(item.confidence()).setScale(3, RoundingMode.HALF_UP));
                 c.setColor(item.colorName());
+                c.setSubType(item.subType());
+                c.setPattern(item.pattern());
+                c.setWarmth(item.warmth());
+                c.setFormality(item.formality());
                 c.setConfirmed("N");
                 if (single) {
                     // 사용자가 직접 보낸 값이 있으면 그것을 우선한다.
@@ -112,8 +113,8 @@ public class ClothesService {
             }
             return clothesRepo.saveAll(rows);
         } catch (RuntimeException e) {
-            storedUrls.forEach(storage::delete); // 저장 도중 실패하면 이미 만든 파일을 지운다
-            log.warn("옷 등록 실패, 저장한 파일 {}개 정리: {}", storedUrls.size(), e.toString());
+            storage.delete(url); // 저장 도중 실패하면 이미 만든 파일을 지운다
+            log.warn("옷 등록 실패, 저장한 파일 정리: {}", e.toString());
             throw e;
         }
     }
@@ -130,11 +131,31 @@ public class ClothesService {
     public Clothes patch(Long userId, Long clothesId, ClothesPatchRequest req) {
         Clothes c = owned(userId, clothesId);
         if (req.category() != null) {
+            Category before = c.getCategory() != null ? c.getCategory() : c.getAiCategory();
+            if (before != req.category()) {
+                c.setGarmentSvg(null); // 종류가 바뀌면 다시 그려야 한다
+            }
             c.setCategory(req.category());
             c.setConfirmed("Y");
         }
         if (req.color() != null) {
             c.setColor(emptyToNull(req.color()));
+        }
+        if (req.subType() != null) {
+            String subType = emptyToNull(req.subType());
+            if (subType != null && subType.length() > 30) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "세부 종류는 30자까지예요.");
+            }
+            c.setSubType(subType);
+        }
+        if (req.pattern() != null) {
+            c.setPattern(req.pattern());
+        }
+        if (req.warmth() != null) {
+            c.setWarmth(level("warmth", req.warmth()));
+        }
+        if (req.formality() != null) {
+            c.setFormality(level("formality", req.formality()));
         }
         if (req.season() != null) {
             c.setSeason(req.season());
@@ -145,8 +166,16 @@ public class ClothesService {
     @Transactional
     public void delete(Long userId, Long clothesId) {
         Clothes c = owned(userId, clothesId);
+        // recommendation_item.clothes_id 가 clothes 를 참조(FK, CASCADE 없음) → 먼저 지워야 삭제가 된다.
+        itemRepo.deleteByClothesId(clothesId);
         clothesRepo.delete(c);
-        storage.delete(c.getImageUrl());
+        // 같은 사진에서 나온 다른 옷이 남아 있으면 사진은 지우지 않는다.
+        if (!clothesRepo.existsByImageUrl(c.getImageUrl())) {
+            storage.delete(c.getImageUrl());
+        }
+        if (c.getCutoutUrl() != null) {
+            storage.delete(c.getCutoutUrl());
+        }
     }
 
     private Clothes owned(Long userId, Long clothesId) {
@@ -156,6 +185,13 @@ public class ClothesService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "내 옷이 아닙니다");
         }
         return c;
+    }
+
+    private static int level(String name, int v) {
+        if (v < 1 || v > 5) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, name + " 는 1~5 여야 해요.");
+        }
+        return v;
     }
 
     private static String emptyToNull(String s) {

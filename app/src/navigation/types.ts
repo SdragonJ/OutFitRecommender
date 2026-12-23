@@ -1,7 +1,19 @@
+import type { Clothes } from '../types';
 export type RootStackParamList = {
   Login: undefined;
   Closet: undefined;
   ClothesAdd: undefined;
   RecommendChat: undefined;
-  RecommendResult: { recommendationId: number };
+  // place·mood·coords·seen 은 "다른 조합 보기" 에 쓴다
+  Home: undefined;
+  Settings: undefined;
+  Preference: undefined;
+  ClothesEdit: { clothes: Clothes };
+  RecommendResult: {
+    recommendationId: number;
+    place: string;
+    mood: string;
+    coords?: { lat: number; lon: number };
+    seen: number[];
+  };
 };

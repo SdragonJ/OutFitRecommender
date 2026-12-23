@@ -18,24 +18,24 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 규칙 기반 코디 조합 (MVP). LLM 호출은 확장 단계 — PROJECT_GOALS.md §5.
- *
- * 규칙(초안):
- *  - 확정된(confirmed='Y') 옷만 사용
- *  - 한 세트 = TOP + BOTTOM + SHOES (+ 기온 15℃ 이하이면 OUTER)
- *  - 인덱스를 회전시켜 최대 3세트까지 서로 다른 조합 생성
+ * 규칙 점수 기반 코디 추천 (FEATURE_SPEC §4). 확정된 옷만 쓰고, 점수 계산은 {@link OutfitScorer},
+ * 숫자는 {@link ScoringRules} 에 있다. 상위 3세트까지 저장해서 돌려준다.
  */
 @Service
 public class RecommendationService {
 
     private static final int MAX_SETS = 3;
-    private static final int OUTER_TEMP_THRESHOLD = 15;
     private static final double DEFAULT_LAT = 37.5665;   // 서울시청
     private static final double DEFAULT_LON = 126.9780;
 
@@ -74,31 +74,50 @@ public class RecommendationService {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                     "추천에 필요한 옷이 부족합니다 (상의·하의 각 1벌 이상 확정 필요)");
         }
-        boolean withOuter = w.temp() <= OUTER_TEMP_THRESHOLD && !outers.isEmpty();
+        String weatherText = w == null ? null
+                : w.description() + (req.lat() == null || req.lon() == null ? " (서울)" : "");
+
+        // 이번 기록을 저장하기 전에 최근 추천에 나온 옷을 모은다 (같은 옷만 반복되지 않게 감점).
+        Set<Long> recent = recoRepo.findTop3ByUserIdOrderByIdDesc(userId).stream()
+                .flatMap(r -> itemRepo.findByRecommendationIdOrderBySetNoAscSlotAsc(r.getId()).stream())
+                .map(RecommendationItem::getClothesId)
+                .collect(Collectors.toSet());
+        int month = LocalDate.now().getMonthValue();
+        OutfitScorer.Context context = new OutfitScorer.Context(
+                req.place(), req.mood(),
+                w == null ? null : w.feelsLike(),
+                w != null && w.rain(),
+                w != null && w.wideRange(),
+                month >= 11 || month <= 3,
+                recent,
+                shownPairs(userId, req.seen()),
+                req.prefs());
 
         Recommendation reco = new Recommendation();
         reco.setUserId(userId);
         reco.setPlace(req.place());
         reco.setMood(req.mood());
-        reco.setWeatherTemp(w.temp());
-        reco.setWeatherDesc(w.description());
+        if (w != null) {
+            reco.setWeatherTemp(w.temp());
+            reco.setWeatherDesc(weatherText);
+        }
         reco = recoRepo.save(reco);
 
-        int setCount = Math.min(MAX_SETS, maxDistinct(tops, bottoms, shoes));
         List<RecommendationItem> items = new ArrayList<>();
         List<SetDto> sets = new ArrayList<>();
-
-        for (int i = 0; i < setCount; i++) {
-            int setNo = i + 1;
+        int setNo = 0;
+        List<Map<Category, Clothes>> outfits =
+                OutfitScorer.recommend(tops, bottoms, outers, shoes, context, MAX_SETS);
+        if (outfits.isEmpty()) {
+            // 예외로 트랜잭션이 되돌려지므로 위에서 저장한 기록은 남지 않는다.
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "더 보여 드릴 조합이 없어요. 옷을 더 등록하면 조합이 늘어나요.");
+        }
+        for (Map<Category, Clothes> outfit : outfits) {
+            setNo++;
             List<ItemDto> itemDtos = new ArrayList<>();
-
-            addItem(items, itemDtos, reco.getId(), setNo, Category.TOP, tops.get(i % tops.size()));
-            addItem(items, itemDtos, reco.getId(), setNo, Category.BOTTOM, bottoms.get(i % bottoms.size()));
-            if (!shoes.isEmpty()) {
-                addItem(items, itemDtos, reco.getId(), setNo, Category.SHOES, shoes.get(i % shoes.size()));
-            }
-            if (withOuter) {
-                addItem(items, itemDtos, reco.getId(), setNo, Category.OUTER, outers.get(i % outers.size()));
+            for (Map.Entry<Category, Clothes> e : outfit.entrySet()) {
+                addItem(items, itemDtos, reco.getId(), setNo, e.getKey(), e.getValue());
             }
             sets.add(new SetDto(setNo, itemDtos));
         }
@@ -106,7 +125,7 @@ public class RecommendationService {
 
         return new RecommendationResponse(
                 reco.getId(),
-                new WeatherDto(w.temp(), w.description()),
+                w == null ? null : new WeatherDto(w.temp(), weatherText),
                 sets);
     }
 
@@ -127,7 +146,8 @@ public class RecommendationService {
         Map<Integer, List<ItemDto>> bySet = new java.util.LinkedHashMap<>();
         for (RecommendationItem it : items) {
             Clothes c = clothesById.get(it.getClothesId());
-            ClothesRef ref = c != null ? new ClothesRef(c.getId(), c.getImageUrl()) : new ClothesRef(it.getClothesId(), null);
+            ClothesRef ref = c != null ? new ClothesRef(c.getId(), c.getImageUrl(), c.getCutoutUrl(), c.getGarmentSvg(), c.getSubType(), c.getWarmth())
+                    : new ClothesRef(it.getClothesId(), null, null, null, null, null);
             bySet.computeIfAbsent(it.getSetNo(), k -> new ArrayList<>()).add(new ItemDto(it.getSlot(), ref));
         }
         List<SetDto> sets = bySet.entrySet().stream()
@@ -140,18 +160,34 @@ public class RecommendationService {
         return new RecommendationResponse(reco.getId(), weatherDto, sets);
     }
 
+    /** 이미 본 추천(내 것만)에 나온 상의+하의 조합. */
+    private Set<String> shownPairs(Long userId, List<Long> seen) {
+        Set<String> pairs = new HashSet<>();
+        if (seen == null) {
+            return pairs;
+        }
+        for (Recommendation r : recoRepo.findAllById(seen)) {
+            if (!r.getUserId().equals(userId)) {
+                continue;
+            }
+            Map<Integer, Map<Category, Long>> bySet = new HashMap<>();
+            for (RecommendationItem it : itemRepo.findByRecommendationIdOrderBySetNoAscSlotAsc(r.getId())) {
+                bySet.computeIfAbsent(it.getSetNo(), k -> new EnumMap<>(Category.class))
+                        .put(it.getSlot(), it.getClothesId());
+            }
+            bySet.values().forEach(s -> pairs.add(OutfitScorer.pairKey(s.get(Category.TOP), s.get(Category.BOTTOM))));
+        }
+        return pairs;
+    }
+
     private void addItem(List<RecommendationItem> sink, List<ItemDto> dtoSink,
                          Long recoId, int setNo, Category slot, Clothes clothes) {
         sink.add(new RecommendationItem(recoId, setNo, clothes.getId(), slot));
-        dtoSink.add(new ItemDto(slot, new ClothesRef(clothes.getId(), clothes.getImageUrl())));
+        dtoSink.add(new ItemDto(slot, new ClothesRef(clothes.getId(), clothes.getImageUrl(), clothes.getCutoutUrl(), clothes.getGarmentSvg(),
+                clothes.getSubType(), clothes.getWarmth())));
     }
 
     private List<Clothes> confirmed(Long userId, Category category) {
         return clothesRepo.findByUserIdAndConfirmedAndCategory(userId, "Y", category);
-    }
-
-    /** 서로 다른 조합을 만들 수 있는 세트 수의 상한 (비어 있는 목록은 무시). */
-    private int maxDistinct(List<?> a, List<?> b, List<?> c) {
-        return Math.max(1, Math.max(a.size(), Math.max(b.size(), c.size())));
     }
 }

@@ -76,6 +76,22 @@ public class LocalStorageService implements StorageService {
     }
 
     @Override
+    public byte[] load(String url) {
+        if (url == null || !url.startsWith(publicBaseUrl + "/")) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "옷 사진을 찾을 수 없어요.");
+        }
+        Path target = root.resolve(url.substring((publicBaseUrl + "/").length())).normalize();
+        if (!target.startsWith(root)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "옷 사진을 찾을 수 없어요.");
+        }
+        try {
+            return Files.readAllBytes(target);
+        } catch (IOException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "옷 사진을 찾을 수 없어요.", e);
+        }
+    }
+
+    @Override
     public void delete(String url) {
         if (url == null || !url.startsWith(publicBaseUrl + "/")) {
             log.warn("delete 대상 URL 이 이 저장소 소유가 아님: {}", url);

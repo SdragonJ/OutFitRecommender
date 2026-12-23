@@ -1,34 +1,83 @@
 import * as ImagePicker from 'expo-image-picker';
+import { usePreventRemove } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useState } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api, resolveImageUrl } from '../api/client';
 import { useAuth } from '../auth';
-import { Button, Chip } from '../components/ui';
+import ClothesFields, { ClothesValues } from '../components/ClothesFields';
+import PhotoWithBoxes from '../components/PhotoWithBoxes';
+import { Button } from '../components/ui';
 import type { RootStackParamList } from '../navigation/types';
 import { useTheme } from '../theme';
-import { CATEGORY_LABEL, COLOR_LABEL, Category, Clothes, SEASON_LABEL, Season } from '../types';
+import {
+  CATEGORY_LABEL,
+  COLOR_LABEL,
+  Clothes,
+  FORMALITY_LABEL,
+  PATTERN_LABEL,
+  SEASON_LABEL,
+  WARMTH_LABEL,
+} from '../types';
+
+// 한 번에 고를 수 있는 사진 수 (하루 분석 한도 20장 안에서)
+const MAX_PHOTOS = 10;
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ClothesAdd'>;
 
 /** 확인 화면의 옷 1벌: 서버가 분석해 둔 값으로 미리 채우고, 사용자가 고친다. */
-interface Draft {
+interface Draft extends ClothesValues {
   clothes: Clothes;
-  category?: Category;
-  color?: string;
-  season?: Season;
 }
+
+/** AI 분석 결과를 한눈에 읽을 수 있게 줄로 만든다. */
+const summary = (d: Draft) =>
+  [
+    `색: ${d.color ? COLOR_LABEL[d.color] ?? d.color : '모름'}`,
+    `세부 종류: ${d.subType || '모름'}`,
+    `무늬: ${d.pattern ? PATTERN_LABEL[d.pattern] : '모름'}`,
+    `두께: ${d.warmth ? WARMTH_LABEL[d.warmth] : '모름'}`,
+    `격식: ${d.formality ? FORMALITY_LABEL[d.formality] : '모름'}`,
+    ...(d.season ? [`계절: ${SEASON_LABEL[d.season]}`] : []),
+  ].join('\n');
 
 /**
  * 옷 등록: 사진 선택 → 서버가 AI 로 분석 (사람 2명 이상이면 거절) →
- * 사진 속 옷마다 한 장씩 "확인 카드" 로 보여 줌 → 사용자가 종류·색·계절을 확인/수정 → 저장.
- * 상의+하의가 같이 찍힌 사진은 카드 2장으로 나뉘어 나온다. 필요 없는 카드는 "이 옷 빼기" 로 지운다.
+ * 원본 사진에 옷 위치를 빨간 네모로 표시하고 분석 결과를 보여 줌 → 사용자가 확인/수정 → 저장.
+ * 상의+하의가 같이 찍힌 사진은 사진 1장에 표시 2개로 나온다. 필요 없는 카드는 "이 옷 빼기" 로 지운다.
  */
 export default function ClothesAddScreen({ navigation }: Props) {
   const { colors } = useTheme();
   const { serverUrl, token } = useAuth();
   const [busy, setBusy] = useState(false);
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
+  const [progress, setProgress] = useState(''); // 여러 장일 때 "2/5"
+  const [editing, setEditing] = useState<number>(); // 고치기를 연 옷 id
+  const [saved, setSaved] = useState(false);
+
+  // 분석 중이거나 저장 전에 나가면 "미확정" 옷이 남아, 다시 올릴 때 두 벌이 된다.
+  usePreventRemove(!saved && (busy || !!drafts), ({ data }) => {
+    if (busy) {
+      Alert.alert('잠시만요', '사진을 처리하는 중이에요. 끝난 뒤에 나가 주세요.');
+      return;
+    }
+    Alert.alert('저장하지 않고 나갈까요?', '방금 올린 옷은 지워져요.', [
+      { text: '계속 확인', style: 'cancel' },
+      {
+        text: '지우고 나가기',
+        style: 'destructive',
+        onPress: async () => {
+          for (const d of drafts ?? []) await api.deleteClothes(serverUrl, token!, d.clothes.id).catch(() => {});
+          navigation.dispatch(data.action);
+        },
+      },
+    ]);
+  });
+
+  // 저장이 끝난 뒤(나가기 막기가 풀린 다음) 옷장으로 돌아간다.
+  useEffect(() => {
+    if (saved) navigation.goBack();
+  }, [saved, navigation]);
 
   const pick = async (fromCamera: boolean) => {
     const perm = fromCamera
@@ -39,25 +88,46 @@ export default function ClothesAddScreen({ navigation }: Props) {
       return;
     }
     const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.7 };
-    const result = fromCamera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+    const result = fromCamera
+      ? await ImagePicker.launchCameraAsync(opts)
+      : await ImagePicker.launchImageLibraryAsync({ ...opts, allowsMultipleSelection: true, selectionLimit: MAX_PHOTOS });
     if (result.canceled) return;
 
-    const asset = result.assets[0];
+    // 한 장씩 차례로 올린다. 실패한 사진이 있어도 나머지는 계속한다.
+    const assets = result.assets.slice(0, MAX_PHOTOS);
+    const found: Draft[] = [];
+    const errors: string[] = [];
     setBusy(true);
-    try {
-      const list = await api.uploadClothes(serverUrl, token!, {
-        uri: asset.uri,
-        name: asset.fileName ?? 'clothes.jpg',
-        type: asset.mimeType ?? 'image/jpeg',
-      });
-      // AI 제안(종류·색)을 기본 선택으로 채운다.
-      setDrafts(list.map((c) => ({ clothes: c, category: c.aiCategory, color: c.color, season: c.season })));
-    } catch (e) {
-      // 사람이 여러 명이거나(422), 오늘 한도를 넘은 경우(429) 등은 서버가 이유를 문장으로 알려 준다.
-      Alert.alert('사진을 등록하지 못했어요', (e as Error).message);
-    } finally {
-      setBusy(false);
+    for (const [n, asset] of assets.entries()) {
+      setProgress(assets.length > 1 ? `${n + 1}/${assets.length}` : '');
+      try {
+        const list = await api.uploadClothes(serverUrl, token!, {
+          uri: asset.uri,
+          name: asset.fileName ?? 'clothes.jpg',
+          type: asset.mimeType ?? 'image/jpeg',
+        });
+        // AI 제안(종류·색)을 기본 선택으로 채운다.
+        found.push(
+          ...list.map((c) => ({
+            clothes: c,
+            category: c.aiCategory,
+            color: c.color,
+            season: c.season,
+            subType: c.subType,
+            pattern: c.pattern,
+            warmth: c.warmth,
+            formality: c.formality,
+          })),
+        );
+      } catch (e) {
+        // 사람이 여러 명이거나(422), 오늘 한도를 넘은 경우(429) 등은 서버가 이유를 문장으로 알려 준다.
+        errors.push(assets.length > 1 ? `${n + 1}번째 사진: ${(e as Error).message}` : (e as Error).message);
+      }
     }
+    setBusy(false);
+    setProgress('');
+    if (found.length > 0) setDrafts(found);
+    if (errors.length > 0) Alert.alert(`사진 ${errors.length}장을 등록하지 못했어요`, errors.join('\n'));
   };
 
   const update = (i: number, patch: Partial<Omit<Draft, 'clothes'>>) =>
@@ -90,22 +160,23 @@ export default function ClothesAddScreen({ navigation }: Props) {
           category: d.category,
           color: d.color,
           season: d.season,
+          subType: d.subType,
+          pattern: d.pattern,
+          warmth: d.warmth,
+          formality: d.formality,
         });
       }
-      navigation.goBack();
+      // 옷 그림은 뒤에서 그린다(기다리지 않음). 실패하면 추천 화면에서 다시 시도한다.
+      void (async () => {
+        for (const d of drafts) await api.drawGarment(serverUrl, token!, d.clothes.id).catch(() => {});
+      })();
+      setSaved(true);
     } catch (e) {
       Alert.alert('저장 실패', (e as Error).message);
     } finally {
       setBusy(false);
     }
   };
-
-  const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-    <View style={{ marginTop: 16 }}>
-      <Text style={{ color: colors.subText, marginBottom: 8 }}>{title}</Text>
-      <View style={styles.chips}>{children}</View>
-    </View>
-  );
 
   const canSave = !!drafts && drafts.every((d) => !!d.category);
 
@@ -117,11 +188,11 @@ export default function ClothesAddScreen({ navigation }: Props) {
             옷만 펼쳐서 찍은 사진도, 입은 사진도 괜찮아요. 단, 사람은 한 명만 나와야 해요. 상의와 하의가 같이 찍혔으면 알아서 나눠 드려요.
           </Text>
           <Button title="카메라로 찍기" onPress={() => pick(true)} disabled={busy} />
-          <Button title="갤러리에서 고르기" secondary onPress={() => pick(false)} disabled={busy} />
+          <Button title="갤러리에서 고르기 (여러 장 가능)" secondary onPress={() => pick(false)} disabled={busy} />
           {busy && (
             <View style={{ alignItems: 'center', gap: 8, marginTop: 8 }}>
               <ActivityIndicator color={colors.text} />
-              <Text style={{ color: colors.subText }}>AI가 사진을 분석하고 있어요…</Text>
+              <Text style={{ color: colors.subText }}>AI가 사진을 분석하고 있어요… {progress}</Text>
             </View>
           )}
         </View>
@@ -131,52 +202,40 @@ export default function ClothesAddScreen({ navigation }: Props) {
             옷 {drafts.length}벌을 찾았어요
           </Text>
           <Text style={{ color: colors.subText, marginTop: 4 }}>
-            AI가 맞춰 둔 종류·색을 확인하고, 틀린 건 바꿔 주세요.
+            빨간 표시와 AI 분석 결과를 확인해 주세요. 틀린 것만 "고치기"를 누르면 돼요.
           </Text>
 
-          {drafts.map((d, i) => (
-            <View key={d.clothes.id} style={[styles.card, { borderColor: colors.border }]}>
-              <Image
-                source={{ uri: resolveImageUrl(serverUrl, d.clothes.imageUrl) }}
-                style={[styles.preview, { backgroundColor: colors.card }]}
-                resizeMode="contain"
-              />
-              {d.clothes.aiCategory && (
-                <Text style={{ color: colors.subText, marginTop: 8 }}>
-                  AI 제안: {CATEGORY_LABEL[d.clothes.aiCategory]}
-                  {d.clothes.color ? ` · ${COLOR_LABEL[d.clothes.color] ?? d.clothes.color}` : ''}
-                </Text>
-              )}
-
-              <Section title="종류 (필수)">
-                {(Object.keys(CATEGORY_LABEL) as Category[]).map((c) => (
-                  <Chip
-                    key={c}
-                    label={CATEGORY_LABEL[c]}
-                    selected={d.category === c}
-                    onPress={() => update(i, { category: c })}
-                  />
+          {[...new Set(drafts.map((d) => d.clothes.imageUrl))].map((photo) => {
+            // 같은 사진에서 나온 옷끼리 묶어, 사진 1장 아래에 옷별 분석 결과를 늘어놓는다.
+            const group = drafts.map((d, i) => ({ d, i })).filter(({ d }) => d.clothes.imageUrl === photo);
+            const name = (d: Draft, i: number) => `${i + 1} ${d.category ? CATEGORY_LABEL[d.category] : '옷'}`;
+            return (
+              <View key={photo} style={[styles.card, { borderColor: colors.border }]}>
+                <PhotoWithBoxes
+                  uri={resolveImageUrl(serverUrl, photo)}
+                  marks={group.map(({ d, i }) => ({ label: name(d, i), box: d.clothes.box }))}
+                />
+                {group.map(({ d, i }) => (
+                  <View key={d.clothes.id} style={[styles.result, { borderColor: colors.border }]}>
+                    <Text style={{ color: '#e5243b', fontWeight: '700', fontSize: 15 }}>{name(d, i)}</Text>
+                    <Text style={{ color: colors.text, marginTop: 4, lineHeight: 20 }}>{summary(d)}</Text>
+                    {editing === d.clothes.id && <ClothesFields value={d} onChange={(patch) => update(i, patch)} />}
+                    <View style={styles.actions}>
+                      <Button
+                        title={editing === d.clothes.id ? '고치기 끝' : '고치기'}
+                        secondary
+                        onPress={() => setEditing(editing === d.clothes.id ? undefined : d.clothes.id)}
+                      />
+                      <Button title="이 옷 빼기" secondary onPress={() => remove(i)} disabled={busy} />
+                    </View>
+                  </View>
                 ))}
-              </Section>
-              <Section title="색">
-                {Object.keys(COLOR_LABEL).map((k) => (
-                  <Chip key={k} label={COLOR_LABEL[k]} selected={d.color === k} onPress={() => update(i, { color: k })} />
-                ))}
-              </Section>
-              <Section title="계절">
-                {(Object.keys(SEASON_LABEL) as Season[]).map((s) => (
-                  <Chip key={s} label={SEASON_LABEL[s]} selected={d.season === s} onPress={() => update(i, { season: s })} />
-                ))}
-              </Section>
-
-              <View style={{ marginTop: 16 }}>
-                <Button title="이 옷 빼기" secondary onPress={() => remove(i)} disabled={busy} />
               </View>
-            </View>
-          ))}
+            );
+          })}
 
           <View style={{ marginTop: 24 }}>
-            <Button title={`${drafts.length}벌 저장`} onPress={save} disabled={busy || !canSave} />
+            <Button title={`맞아요, ${drafts.length}벌 저장`} onPress={save} disabled={busy || !canSave} />
           </View>
         </View>
       )}
@@ -186,7 +245,7 @@ export default function ClothesAddScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   container: { padding: 16, paddingBottom: 40 },
-  card: { borderWidth: 1, borderRadius: 14, padding: 12, marginTop: 16 },
-  preview: { width: '100%', aspectRatio: 1, borderRadius: 12 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  card: { borderWidth: 1.5, borderRadius: 20, padding: 12, marginTop: 16 },
+  result: { borderTopWidth: 1.5, marginTop: 12, paddingTop: 12 },
+  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 12 },
 });

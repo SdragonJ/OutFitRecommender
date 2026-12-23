@@ -50,9 +50,14 @@ outfit:
     provider: stub              # stub | claude  (claude 는 application-local.yml 에서 켠다)
     api-key: ${VISION_API_KEY:}   # claude 일 때 Anthropic API 키. 비우면 ANTHROPIC_API_KEY 환경 인증 사용
     model: claude-haiku-5-5       # 옷 사진 분석용 가벼운 모델 (D3)
-    daily-limit-per-user: 20      # 사용자 1명이 하루에 분석할 수 있는 사진 수 (넘으면 429)
+    garment-model: claude-sonnet-5-6  # 캐릭터에 입힐 옷 그림 생성 모델 (D15, 벌당 약 $0.01)
+    daily-limit-per-user: 100     # 사용자 1명이 하루에 분석할 수 있는 사진 수 (넘으면 429)
     daily-limit-total: 200        # 서버 전체 하루 한도 (비용 안전장치, 넘으면 429)
     max-image-edge: 1024          # AI 에 보내기 전 사진 긴 변 최대 px (비용 절감)
+  cutout:                       # 옷 배경 제거 (로컬 ONNX 모델, D13)
+    enabled: false              # 2026.12.23 부터 원본 사진을 그대로 보여 주므로 끔
+    model-path: ./models/u2netp.onnx                  # 옷만 찍은 사진용 (약 5MB)
+    cloth-model-path: ./models/u2net_cloth_seg.onnx   # 입은 사진용 옷 분할 (약 168MB)
   weather:
     provider: stub              # stub | openweather | kma (미정)
     api-key: ${WEATHER_API_KEY:}

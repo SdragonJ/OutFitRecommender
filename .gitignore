@@ -52,3 +52,6 @@ temp/
 
 # 제3자 참고 이미지 (저작권 때문에 커밋하지 않음)
 docs/reference/
+
+# 배경 제거 모델 (용량·라이선스 때문에 커밋하지 않음, 실행.txt 참고)
+back/models/*.onnx

@@ -4,9 +4,7 @@ OutFitRecommender 실행 방법
 순서: 1) MySQL  ->  2) 백엔드(back)  ->  3) 앱(app, Expo)
 
 * 로컬 폴더: C:\Project\OutFitRecommender
-* 백엔드 골격 착수 상태 (JDK/MySQL 없는 환경에서 작성 -> Windows 에서 빌드/DB 확인 필요)
-* 앱(app) 골격 착수 (화면 5개, 실기기 검증 전). 백엔드 빌드는 JDK 21 로 확인 완료
-
+* 시연 순서는 docs\시연.md
 
 0. 사전 준비 (최초 1회)
 ----------------------
@@ -15,9 +13,18 @@ OutFitRecommender 실행 방법
 - 키/설정 (커밋 금지): back/src/main/resources/application-local.yml  (.example 을 복사해서 만든다)
     spring.datasource.password           : 로컬 MySQL root 비밀번호
     outfit.vision.provider / api-key     : claude + Anthropic API 키 (옷 사진 분석). stub 이면 키 없이 가짜 분석
-    (그 외 날씨 키, 소셜 로그인 시크릿은 아직 미사용)
+    outfit.image.api-key                 : Google AI Studio 키 (착용 이미지 생성, 결제 설정 필요)
+    outfit.weather.provider / api-key    : kma + 기상청 API 허브 키 (단기예보 조회). 없으면 가짜 날씨
 - Anthropic API 키는 Console(platform.claude.com)에서 발급. claude.ai 구독(Pro 등)과는 결제가 별개이고, 크레딧 충전 필요.
   Console 에서 월 지출 한도를 걸어 두면 안전하다. 앱 안에는 하루 분석 한도(사용자 20장 / 전체 200장)가 따로 있다.
+
+
+0-1. 배경 제거 모델 (2026.12.23 부터 끔 - 받지 않아도 된다)
+------------------------------------------------------------------
+back\models\ 폴더에 두 파일을 내려받는다 (git 에는 올리지 않는다):
+  u2netp.onnx          https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx           (약 5MB, 옷만 찍은 사진용)
+  u2net_cloth_seg.onnx https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net_cloth_seg.onnx  (약 168MB, 입은 사진용)
+경로는 application.yml 의 outfit.cutout.model-path / cloth-model-path. 끄려면 outfit.cutout.enabled=false.
 
 
 1. DB (최초 1회 또는 스키마 갱신 시)
@@ -25,15 +32,22 @@ OutFitRecommender 실행 방법
 cd C:\Project\OutFitRecommender\back
 .\scripts\setup-mysql.ps1          (비밀번호를 물어본다. 모든 SQL 이 IF NOT EXISTS 라 여러 번 실행해도 안전)
    * 04_usage.sql(ai_usage 테이블)이 없으면 사진 올릴 때 오류가 난다.
+   * [기존 DB 만] 나중에 추가된 컬럼은 아래 파일을 각각 한 번만 직접 실행:
+       mysql -u root -p < back\db\schema\05_clothes_cutout.sql
+       mysql -u root -p < back\db\schema\06_clothes_garment.sql
+       mysql -u root -p < back\db\schema\07_clothes_attributes.sql
+       mysql -u root -p < back\db\schema\08_clothes_photo_box.sql
+       mysql -u root -p < back\db\schema\09_outfit_image.sql
+     (안 하면 백엔드가 'missing column ...' 으로 기동에 실패한다. 새로 만든 DB 는 02 에 이미 포함)
 
 
 2. 백엔드 (Spring Boot)
 ----------------------
 cd C:\Project\OutFitRecommender\back
-PowerShell:  .\gradlew.bat bootRun --args='--spring.profiles.active=local'
+PowerShell / IntelliJ 터미널:  .\run.bat     (한글 깨짐 방지 + local 프로파일. 'BACKEND STARTED' 가 뜨면 완료)
    (local 프로파일을 꼭 켜야 application-local.yml 의 DB 비번·AI 키가 읽힌다)
 
-확인: http://localhost:8082/actuator/health  ->  {"status":"UP"}
+확인: http://localhost:8082/api/health   (기동이 끝나면 터미널에 "백엔드 기동 완료" 가 뜬다)
       로그인: POST /api/auth/login  { "provider":"kakao", "accessToken":"아무값" }  (현재 stub)
 
 
@@ -41,7 +55,7 @@ PowerShell:  .\gradlew.bat bootRun --args='--spring.profiles.active=local'
 --------------------------
 cd C:\Project\OutFitRecommender\app
 npm install        (최초 1회)
-npx expo start
+npm start          (화면이 예전 그대로면 npm start -- -c)  ->  켜지면 "프론트 기동 완료" 가 찍힌다
 
 -> 터미널에 뜨는 QR 코드를 Expo Go 앱으로 스캔
 

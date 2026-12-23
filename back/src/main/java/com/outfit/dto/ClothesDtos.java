@@ -3,9 +3,12 @@ package com.outfit.dto;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.outfit.domain.Category;
 import com.outfit.domain.Clothes;
+import com.outfit.domain.Pattern;
 import com.outfit.domain.Season;
+import com.outfit.service.PhotoBox;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public final class ClothesDtos {
 
@@ -17,8 +20,15 @@ public final class ClothesDtos {
     public record ClothesResponse(
             Long id,
             String imageUrl,
+            List<Double> box,
+            String cutoutUrl,
+            String garmentSvg,
             Category category,
             String color,
+            String subType,
+            Pattern pattern,
+            Integer warmth,
+            Integer formality,
             Season season,
             Category aiCategory,
             BigDecimal aiConfidence,
@@ -26,7 +36,8 @@ public final class ClothesDtos {
     ) {
         public static ClothesResponse of(Clothes c) {
             return new ClothesResponse(
-                    c.getId(), c.getImageUrl(), c.getCategory(), c.getColor(), c.getSeason(),
+                    c.getId(), c.getImageUrl(), PhotoBox.parse(c.getPhotoBox()), c.getCutoutUrl(), c.getGarmentSvg(), c.getCategory(), c.getColor(),
+                    c.getSubType(), c.getPattern(), c.getWarmth(), c.getFormality(), c.getSeason(),
                     c.getAiCategory(), c.getAiConfidence(), c.isConfirmed());
         }
     }
@@ -35,7 +46,11 @@ public final class ClothesDtos {
     public record ClothesPatchRequest(
             Category category,
             String color,
-            Season season
+            Season season,
+            String subType,
+            Pattern pattern,
+            Integer warmth,
+            Integer formality
     ) {
     }
 }

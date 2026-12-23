@@ -47,8 +47,36 @@ public class Clothes {
     @Column(name = "image_url", nullable = false, length = 500)
     private String imageUrl;
 
+    /** 배경을 지운 옷 PNG(투명 배경). 배경 제거 실패/비활성이면 null → imageUrl 을 쓴다. */
+    @Column(name = "cutout_url", length = 500)
+    private String cutoutUrl;
+
+    /** 사진 속 옷 위치 "x1,y1,x2,y2" (0~1 비율). 한 사진의 옷들은 imageUrl 을 함께 쓴다. */
+    @Column(name = "photo_box", length = 40)
+    private String photoBox;
+
+    /** 캐릭터에 입히는 옷 그림(SVG 조각, {@code <svg>} 태그 없음). 아직 안 그렸으면 null. (D15) */
+    @Column(name = "garment_svg", columnDefinition = "MEDIUMTEXT")
+    private String garmentSvg;
+
     @Column(length = 30)
     private String color;
+
+    /** 세부 종류 (셔츠, 니트, 슬랙스 ...). */
+    @Column(name = "sub_type", length = 30)
+    private String subType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private Pattern pattern;
+
+    /** 두께 1(아주 얇음)~5(패딩급). 날씨 점수에 쓴다. */
+    @JdbcTypeCode(SqlTypes.TINYINT)
+    private Integer warmth;
+
+    /** 격식 1(운동복)~5(정장). 상황 점수에 쓴다. */
+    @JdbcTypeCode(SqlTypes.TINYINT)
+    private Integer formality;
 
     @Enumerated(EnumType.STRING)
     @Column(length = 10)

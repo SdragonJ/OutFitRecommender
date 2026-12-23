@@ -8,6 +8,8 @@ import java.util.List;
 
 public interface ClothesRepository extends JpaRepository<Clothes, Long> {
 
+    boolean existsByImageUrl(String imageUrl);
+
     List<Clothes> findByUserIdOrderByCreatedAtDesc(Long userId);
 
     List<Clothes> findByUserIdAndCategoryOrderByCreatedAtDesc(Long userId, Category category);
