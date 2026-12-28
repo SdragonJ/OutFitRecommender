@@ -30,6 +30,6 @@ public class StubVisionService implements VisionService {
             guess = Category.SHOES;
         }
         log.debug("[stub-vision] file={} → {} (0.50)", name, guess);
-        return new Analysis(0, List.of(new Item(guess, null, null, null, null, null, 0.50, null)));
+        return new Analysis(0, List.of(new Item(guess, null, null, null, null, null, null, 0.50, null)));
     }
 }

@@ -2,6 +2,7 @@ package com.outfit.service;
 
 import com.outfit.domain.Category;
 import com.outfit.domain.Pattern;
+import com.outfit.domain.Target;
 
 import java.util.List;
 
@@ -23,7 +24,7 @@ public interface VisionService {
      * @param box       사진 속 위치. 모르면 null (사진 전체를 쓴다).
      */
     record Item(Category category, String subType, String colorName, Pattern pattern,
-                Integer warmth, Integer formality, double confidence, Box box) {
+                Integer warmth, Integer formality, Target target, double confidence, Box box) {
     }
 
     /** @param peopleCount 사진에 보이는 사람 수 (옷만 찍은 사진이면 0). */

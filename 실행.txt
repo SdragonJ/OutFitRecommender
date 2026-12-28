@@ -16,7 +16,7 @@ OutFitRecommender 실행 방법
     outfit.image.api-key                 : Google AI Studio 키 (착용 이미지 생성, 결제 설정 필요)
     outfit.weather.provider / api-key    : kma + 기상청 API 허브 키 (단기예보 조회). 없으면 가짜 날씨
 - Anthropic API 키는 Console(platform.claude.com)에서 발급. claude.ai 구독(Pro 등)과는 결제가 별개이고, 크레딧 충전 필요.
-  Console 에서 월 지출 한도를 걸어 두면 안전하다. 앱 안에는 하루 분석 한도(사용자 20장 / 전체 200장)가 따로 있다.
+  Console 에서 월 지출 한도를 걸어 두면 안전하다. 앱 안에는 하루 분석 한도(사용자 100 / 전체 200)가 따로 있다.
 
 
 0-1. 배경 제거 모델 (2026.12.23 부터 끔 - 받지 않아도 된다)
@@ -38,6 +38,7 @@ cd C:\Project\OutFitRecommender\back
        mysql -u root -p < back\db\schema\07_clothes_attributes.sql
        mysql -u root -p < back\db\schema\08_clothes_photo_box.sql
        mysql -u root -p < back\db\schema\09_outfit_image.sql
+       mysql -u root -p < back\db\schema\10_clothes_target.sql
      (안 하면 백엔드가 'missing column ...' 으로 기동에 실패한다. 새로 만든 DB 는 02 에 이미 포함)
 
 
@@ -58,6 +59,7 @@ npm install        (최초 1회)
 npm start          (화면이 예전 그대로면 npm start -- -c)  ->  켜지면 "프론트 기동 완료" 가 찍힌다
 
 -> 터미널에 뜨는 QR 코드를 Expo Go 앱으로 스캔
+-> 웹 브라우저: 같은 터미널에서 w 키를 누르거나 http://localhost:8081 접속 (백엔드는 켜 둔 상태)
 
 
 참고

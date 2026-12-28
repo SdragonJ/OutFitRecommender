@@ -12,6 +12,8 @@ import {
   Pattern,
   SEASON_LABEL,
   Season,
+  TARGET_LABEL,
+  Target,
   WARMTH_LABEL,
 } from '../types';
 import { Chip } from './ui';
@@ -24,6 +26,7 @@ export interface ClothesValues {
   pattern?: Pattern;
   warmth?: number;
   formality?: number;
+  target?: Target;
 }
 
 export default function ClothesFields({ value, onChange }: { value: ClothesValues; onChange: (patch: ClothesValues) => void }) {
@@ -42,6 +45,12 @@ export default function ClothesFields({ value, onChange }: { value: ClothesValue
         '종류 (필수)',
         (Object.keys(CATEGORY_LABEL) as Category[]).map((c) => (
           <Chip key={c} label={CATEGORY_LABEL[c]} selected={value.category === c} onPress={() => onChange({ category: c })} />
+        )),
+      )}
+      {section(
+        '착용 대상',
+        (Object.keys(TARGET_LABEL) as Target[]).map((t) => (
+          <Chip key={t} label={TARGET_LABEL[t]} selected={value.target === t} onPress={() => onChange({ target: t })} />
         )),
       )}
       {section(

@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class MergeShoesTest {
 
     private static VisionService.Item item(Category category, String color, int x1, int x2) {
-        return new VisionService.Item(category, "스니커즈", color, null, null, null, 0.9,
+        return new VisionService.Item(category, "스니커즈", color, null, null, null, null, 0.9,
                 new VisionService.Box(x1, 10, x2, 50));
     }
 

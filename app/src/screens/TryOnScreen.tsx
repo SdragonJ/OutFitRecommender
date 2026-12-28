@@ -1,11 +1,12 @@
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api, resolveImageUrl } from '../api/client';
 import { useAuth } from '../auth';
 import type { Garments } from '../avatarSvg';
-import { CHARACTERS, useCharacter } from '../character';
+import { characterImage, fits, useCharacter } from '../character';
+import CharacterPicker from '../components/CharacterPicker';
 import Avatar from '../components/Avatar';
 import GarmentThumb from '../components/GarmentThumb';
 import { Button, Chip } from '../components/ui';
@@ -61,26 +62,29 @@ export default function TryOnScreen({ navigation }: Props) {
 
   const garments: Garments = {};
   for (const [slot, id] of Object.entries(worn)) {
-    const svg = items.find((c) => c.id === id)?.garmentSvg;
+    const svg = items.find((c) => c.id === id && fits(c.target, character))?.garmentSvg;
     if (svg) garments[slot as Category] = svg;
   }
 
-  const shown = items.filter((c) => c.category === category);
+  const shown = items.filter((c) => c.category === category && fits(c.target, character));
   // 캐릭터(600x1000)가 무대 안에 다 들어오는 폭
   const width = Math.min(stage.width, (stage.height * 600) / 1000);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <View style={styles.chips}>
-        {CHARACTERS.map((c) => (
-          <Chip key={c.id} label={c.name} selected={c.id === character} onPress={() => setCharacterId(c.id)} />
-        ))}
+        <CharacterPicker character={character} onChange={setCharacterId} />
         <View style={{ flex: 1 }} />
         <Chip label="처음 모습" onPress={() => setWorn({})} />
       </View>
 
       <View style={[styles.stage, { backgroundColor: colors.soft }]} onLayout={(e) => setStage(e.nativeEvent.layout)}>
-        {width > 0 && <Avatar character={character} width={width} garments={garments} />}
+        {Object.keys(garments).length === 0 ? (
+          // 입은 옷이 없으면 첫 화면과 같은 기본 캐릭터 그림
+          <Image source={{ uri: characterImage(serverUrl, character) }} style={styles.base} resizeMode="contain" />
+        ) : (
+          width > 0 && <Avatar character={character} width={width} garments={garments} />
+        )}
         {drawing.length > 0 && (
           <View style={styles.busy}>
             <ActivityIndicator color="#4a3238" size="small" />
@@ -100,7 +104,7 @@ export default function TryOnScreen({ navigation }: Props) {
       ) : shown.length === 0 ? (
         <View style={styles.list}>
           <Text style={{ color: colors.subText, textAlign: 'center' }}>
-            등록한 {CATEGORY_LABEL[category]} 옷이 없어요.
+            이 캐릭터가 입을 수 있는 {CATEGORY_LABEL[category]} 옷이 없어요.
           </Text>
           <Button title="옷 등록" secondary onPress={() => navigation.navigate('ClothesAdd')} />
         </View>
@@ -128,6 +132,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, padding: 16, gap: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 24, overflow: 'hidden' },
+  base: { width: '100%', height: '100%' },
   busy: { position: 'absolute', bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 6 },
   list: { minHeight: 110, justifyContent: 'center', gap: 8 },
   cell: { width: 104, padding: 4, borderRadius: 18, borderWidth: 3 },

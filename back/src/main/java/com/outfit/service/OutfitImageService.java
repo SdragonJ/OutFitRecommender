@@ -2,7 +2,9 @@ package com.outfit.service;
 
 import com.outfit.domain.Category;
 import com.outfit.domain.Clothes;
+import com.outfit.domain.Target;
 import com.outfit.domain.RecommendationItem;
+import com.outfit.dto.RecommendationDtos;
 import com.outfit.repository.ClothesRepository;
 import com.outfit.repository.RecommendationItemRepository;
 import com.outfit.repository.RecommendationRepository;
@@ -15,13 +17,15 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.zip.CRC32;
 import java.util.stream.Collectors;
 
 /** 추천 코디를 고정 캐릭터에 입힌 실사풍 이미지 (D19). 같은 캐릭터+옷 조합은 저장해 둔 것을 돌려준다. */
@@ -35,9 +39,6 @@ public class OutfitImageService {
             Category.BOTTOM, "the bottom (trousers, shorts or skirt)",
             Category.OUTER, "the outer layer, worn over the top",
             Category.SHOES, "the pair of shoes");
-
-    /** 캐릭터 그림을 바꾸면 올린다. 예전 그림으로 만든 착용 이미지를 다시 쓰지 않게 된다. */
-    private static final String MODEL_VERSION = "10";
 
     private final RecommendationRepository recoRepo;
     private final RecommendationItemRepository itemRepo;
@@ -63,9 +64,7 @@ public class OutfitImageService {
     }
 
     public String imageFor(Long userId, Long recommendationId, int setNo, String character) {
-        if (!"A".equals(character) && !"B".equals(character)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "캐릭터는 A 또는 B 예요.");
-        }
+        requireCharacter(character);
         recoRepo.findById(recommendationId)
                 .filter(r -> r.getUserId().equals(userId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "추천을 찾을 수 없어요."));
@@ -77,8 +76,40 @@ public class OutfitImageService {
         if (items.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "코디를 찾을 수 없어요.");
         }
-        String key = character + MODEL_VERSION + ":" + items.stream()
-                .map(i -> String.valueOf(i.getClothesId()))
+        List<Clothes> clothes = items.stream()
+                .map(i -> clothesRepo.findById(i.getClothesId())
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "지워진 옷이 있어요.")))
+                .toList();
+        return dress(userId, clothes, character, false);
+    }
+
+    /** 추천 결과에서 직접 벗기거나 바꾼 조합. 같은 조합이면 저장해 둔 이미지를 돌려준다.
+     *  cachedOnly 면 새로 만들지 않고, 저장해 둔 것이 없을 때 빈 문자열을 돌려준다 (비용 없음). */
+    public String imageForClothes(Long userId, List<Long> clothesIds, String character, boolean cachedOnly) {
+        requireCharacter(character);
+        List<Clothes> clothes = clothesRepo.findAllById(clothesIds).stream()
+                .filter(c -> c.getUserId().equals(userId) && c.getCategory() != null)
+                .sorted(Comparator.comparing(Clothes::getCategory))
+                .toList();
+        if (clothes.isEmpty() || clothes.size() != clothesIds.size()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "옷을 찾을 수 없어요.");
+        }
+        return dress(userId, clothes, character, cachedOnly);
+    }
+
+    private static void requireCharacter(String character) {
+        if (!List.of("A", "B", "C", "D").contains(character)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "없는 캐릭터예요.");
+        }
+    }
+
+    private String dress(Long userId, List<Clothes> clothes, String character, boolean cachedOnly) {
+        Target gender = "B".equals(character) || "D".equals(character) ? Target.MALE : Target.FEMALE;
+        if (!clothes.stream().allMatch(c -> c.getTarget().fits(gender))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "선택한 캐릭터의 성별에 맞지 않는 옷이 있어요.");
+        }
+        String key = version(character) + ":" + clothes.stream()
+                .map(c -> String.valueOf(c.getId()))
                 .collect(Collectors.joining(","));
 
         // 같은 코디를 동시에 두 번 만들어 비용이 두 번 나가지 않게 막는다.
@@ -89,40 +120,26 @@ public class OutfitImageService {
             if (!cached.isEmpty()) {
                 return cached.get(0);
             }
+            if (cachedOnly) {
+                return "";
+            }
 
             List<byte[]> inputs = new ArrayList<>();
             inputs.add(characterImage(character));
 
             StringBuilder prompt = new StringBuilder("Image 1 is the character. ");
 
-            for (RecommendationItem item : items) {
-                Clothes c = clothesRepo.findById(item.getClothesId())
-                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "지워진 옷이 있어요."));
-
+            for (Clothes c : clothes) {
                 inputs.add(garmentPhoto(c));
-
                 prompt.append("Image ").append(inputs.size()).append(" shows ")
-                        .append(PART.get(item.getSlot())).append(". ");
+                        .append(PART.get(c.getCategory())).append(". ");
             }
 
-            prompt.append("Dress the adult character of Image 1 in these exact garments. "
-                    // 1순위: 체형 유지하되 가슴 볼륨을 훨씬 확실하게 키움
-                    + "HIGHEST PRIORITY, above every other instruction: keep the overall proportions of Image 1 "
-                    + "(shoulders, slim waist, hips, arms, legs, height), EXCEPT make the chest/bust significantly larger, "
-                    + "much fuller, and prominently curvy. "
-                    // 2순위: 옷 입히기 및 핏(니트/아우터 구분 + 굴곡 강조)
-                    + "Second priority: take from each garment image only the named piece; ignore any other clothing, shoes, "
-                    + "person or text in it. "
-                    + "For knitwear, sweaters, cardigans, and fitted tops, make them tightly cling and stretch smoothly "
-                    + "across the body, strongly emphasizing the much larger bust volume, deep curve, and narrow waist underneath. "
-                    + "For outerwear, jackets, and coats, contour them closely over the prominent, voluminous chest "
-                    + "and tapered waist so the dramatic upper-body silhouette stays unmistakably visible, never boxy or flat. "
-                    + "Keep the face, hairstyle, expression, skin tone, pose, camera framing and plain pink studio background. "
-                    + "Preserve each garment's color, fabric texture, pattern, length and key design details. "
-                    + "Full body from head to feet. No text, no watermark. ");
+            // 지시문은 캐릭터별 파일(resources/prompts/character-*.txt)에서 읽는다
+            prompt.append(filePrompt(character)).append(' ');
 
 
-            if (items.stream().noneMatch(i -> i.getSlot() == Category.SHOES)) {
+            if (clothes.stream().noneMatch(c -> c.getCategory() == Category.SHOES)) {
                 prompt.append("No shoes image is given: use simple plain white sneakers. ");
             }
 
@@ -140,15 +157,43 @@ public class OutfitImageService {
             }
             String url = storage.store(result, "jpg");
             jdbc.update("INSERT INTO outfit_image (user_id, cache_key, image_url) VALUES (?, ?, ?)", userId, key, url);
+            purgeStale(userId, character); // 새 이미지를 만든 뒤에만 지운다 (생성이 막히면 예전 것을 남긴다)
             return url;
         }
+    }
+
+    /** 코디 보관함: 이 캐릭터로 만들어 둔 착용 이미지 전부 (최신 것부터). */
+    public List<RecommendationDtos.SavedOutfit> saved(Long userId, String character) {
+        requireCharacter(character);
+        return jdbc.query(
+                "SELECT cache_key, image_url FROM outfit_image WHERE user_id = ? AND cache_key LIKE ? ORDER BY created_at DESC",
+                (rs, n) -> {
+                    String[] key = rs.getString("cache_key").split(":", 2);
+                    String[] version = key[0].split("-"); // 캐릭터-기본값-계절-계절값
+                    return new RecommendationDtos.SavedOutfit(rs.getString("image_url"),
+                            version.length == 4 ? version[2] : null,
+                            Arrays.stream(key[1].split(",")).map(Long::valueOf).toList());
+                },
+                userId, character + "-%");
+    }
+
+    /** 지금 계절·기본 그림으로 바로 보여 줄 수 있는 조합들 ({@link OutfitScorer#comboKey}). */
+    Set<String> savedCombos(Long userId, String character) {
+        if (!List.of("A", "B", "C", "D").contains(character)) {
+            return Set.of();
+        }
+        return jdbc.queryForList("SELECT cache_key FROM outfit_image WHERE user_id = ? AND cache_key LIKE ?",
+                        String.class, userId, version(character) + ":%").stream()
+                .map(key -> OutfitScorer.comboKey(
+                        Arrays.stream(key.split(":", 2)[1].split(",")).map(Long::valueOf).toList()))
+                .collect(Collectors.toSet());
     }
 
     /** 이 캐릭터로 가장 최근에 만든 착용 이미지. 없으면 null. */
     public String latest(Long userId, String character) {
         List<String> urls = jdbc.queryForList(
                 "SELECT image_url FROM outfit_image WHERE user_id = ? AND cache_key LIKE ? ORDER BY created_at DESC LIMIT 1",
-                String.class, userId, ("B".equals(character) ? "B" : "A") + MODEL_VERSION + ":%");
+                String.class, userId, latestPrefix(character));
         return urls.isEmpty() ? null : urls.get(0);
     }
 
@@ -160,14 +205,67 @@ public class OutfitImageService {
         return images.toJpeg(piece != null ? piece : full);
     }
 
-    private static byte[] characterImage(String character) {
-        try (InputStream in = OutfitImageService.class.getResourceAsStream("/characters/" + character + ".jpg")) {
-            if (in == null) {
-                throw new IllegalStateException("캐릭터 이미지가 없음: " + character);
-            }
-            return in.readAllBytes();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+    private static String latestPrefix(String character) {
+        return version(List.of("B", "C", "D").contains(character) ? character : "A") + ":%";
+    }
+
+    /** 캐릭터-기본값-계절-계절값. 계절이 바뀌어도 다른 계절에 만든 착용 이미지는 남겨 두고 내년에 다시 쓴다. */
+    private static String version(String character) {
+        return baseVersion(character) + "-" + CharacterAssets.season() + "-" + hash(characterImage(character));
+    }
+
+    /** 기본 그림이나 지시문 파일이 바뀌면 값이 달라진다. */
+    private static String baseVersion(String character) {
+        byte[] base = CharacterAssets.read("characters/" + character + ".jpg");
+        return character + "-" + hash(filePrompt(character).getBytes(StandardCharsets.UTF_8),
+                base != null ? base : new byte[0]);
+    }
+
+    private static String hash(byte[]... parts) {
+        CRC32 crc = new CRC32();
+        for (byte[] part : parts) {
+            crc.update(part);
         }
+        return Long.toHexString(crc.getValue());
+    }
+
+    /** 기본 그림·지시문이 바뀌기 전 것, 그리고 이번 계절의 옛 그림으로 만든 착용 이미지만 지운다. */
+    private void purgeStale(Long userId, String character) {
+        String where = " FROM outfit_image WHERE user_id = ? AND cache_key LIKE ?"
+                + " AND (cache_key NOT LIKE ? OR (cache_key LIKE ? AND cache_key NOT LIKE ?))";
+        Object[] args = {userId, character + "%", baseVersion(character) + "-%",
+                baseVersion(character) + "-" + CharacterAssets.season() + "-%", version(character) + ":%"};
+        List<String> old = jdbc.queryForList("SELECT image_url" + where, String.class, args);
+        if (old.isEmpty()) {
+            return;
+        }
+        jdbc.update("DELETE" + where, args);
+        for (String url : old) {
+            try {
+                storage.delete(url);
+            } catch (RuntimeException e) {
+                log.warn("예전 착용 이미지 파일 삭제 실패 {}: {}", url, e.toString());
+            }
+        }
+    }
+
+    /** 지시문 파일 내용. '#' 으로 시작하는 줄은 뺀다. */
+    private static String filePrompt(String character) {
+        byte[] file = CharacterAssets.read("prompts/character-" + character + ".txt");
+        if (file == null) {
+            throw new IllegalStateException("지시문 파일이 없음: " + character);
+        }
+        return new String(file, StandardCharsets.UTF_8).lines()
+                .map(String::strip)
+                .filter(line -> !line.isEmpty() && !line.startsWith("#") && !line.startsWith("\uFEFF#"))
+                .collect(Collectors.joining(" "));
+    }
+
+    private static byte[] characterImage(String character) {
+        byte[] image = CharacterAssets.readCharacter(character);
+        if (image == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "캐릭터 그림이 없어요: characters/" + character + ".jpg");
+        }
+        return image;
     }
 }

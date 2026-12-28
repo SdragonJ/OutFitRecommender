@@ -1,3 +1,5 @@
+> **This project:** navigation uses React Navigation (`App.tsx`, `src/screens/`), not Expo Router. It also runs on web. The Expo Router section below does not apply.
+
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
 ## Expo has changed — do not trust your training data

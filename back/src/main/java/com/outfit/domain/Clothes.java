@@ -82,6 +82,11 @@ public class Clothes {
     @Column(length = 10)
     private Season season;
 
+    /** 착용 대상. AI 가 제안하고 사용자가 고친다. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "wear_target", nullable = false, length = 10)
+    private Target target = Target.UNISEX;
+
     /** Vision API 가 제안한 카테고리 (참고용). */
     @Enumerated(EnumType.STRING)
     @Column(name = "ai_category", length = 10)

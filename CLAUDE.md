@@ -7,7 +7,7 @@
 
 내 옷을 사진으로 등록해두고, 대화형으로 상황을 입력하면 옷장 안의 옷으로 코디를 추천하는 앱.
 `app`(React Native + Expo) + `back`(Spring Boot, Java 21, Gradle) + 로컬 MySQL(`outfit`).
-옷 사진 원본은 S3, DB엔 URL·태그. 목표·범위는 [PROJECT_GOALS.md](./PROJECT_GOALS.md) 참고.
+옷 사진 원본은 로컬 폴더(S3 보류), DB엔 URL·태그. 목표·범위는 [PROJECT_GOALS.md](./PROJECT_GOALS.md) 참고.
 
 ## 작업 전 필수 — 기능 정의서
 
@@ -22,6 +22,8 @@
 |---|---|
 | **모든 의미 있는 작업** | `DEV_LOG.md` (예외 없음, 최신 항목이 맨 위) |
 | 기능 동작·기술 선택·결정(§8) 변경 | `FEATURE_SPEC.md` |
+| 옷 착용 방식(2D·AI 이미지·캐릭터) 변경 | `docs/착용방식.md` |
+| 추천·저장·비용 방식 변경 | `docs/작업방식.md` |
 | API 엔드포인트 추가/변경 | `API.md` |
 | DB 테이블/컬럼 추가/변경 | `DB_SCHEMA.md` + `back/db/schema/*.sql` (ER·목록·상세 표까지) |
 | 업무 순서·화면 흐름 변경 | `BUSINESS_FLOW.md` |
@@ -46,4 +48,4 @@
 - 날짜 형식은 `YYYY.MM.DD`
 - 민감 정보(DB 비번, S3·Vision·날씨 키, 소셜 로그인 시크릿)는 `application-local.yml` / `mysql.local.env`에만. **커밋 금지**
 - 카테고리 분류는 **완전 자동이 아니라 "AI 제안 + 사용자 확정"**
-- Vision·날씨·추천 생성 방식은 아직 미정 (`PROJECT_GOALS.md` §5) — 임의로 확정하지 말 것
+- 지금의 동작 방식은 `docs/작업방식.md`. 캐릭터 지시문(`prompts/`)은 사용자가 만든 것이라 요청 없이 고치지 않는다

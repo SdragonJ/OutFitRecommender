@@ -15,7 +15,7 @@ import {
   COLOR_LABEL,
   Clothes,
   FORMALITY_LABEL,
-  PATTERN_LABEL,
+  PATTERN_LABEL, TARGET_LABEL,
   SEASON_LABEL,
   WARMTH_LABEL,
 } from '../types';
@@ -33,6 +33,7 @@ interface Draft extends ClothesValues {
 /** AI 분석 결과를 한눈에 읽을 수 있게 줄로 만든다. */
 const summary = (d: Draft) =>
   [
+    `착용 대상: ${TARGET_LABEL[d.target ?? 'UNISEX']}`,
     `색: ${d.color ? COLOR_LABEL[d.color] ?? d.color : '모름'}`,
     `세부 종류: ${d.subType || '모름'}`,
     `무늬: ${d.pattern ? PATTERN_LABEL[d.pattern] : '모름'}`,
@@ -117,6 +118,7 @@ export default function ClothesAddScreen({ navigation }: Props) {
             pattern: c.pattern,
             warmth: c.warmth,
             formality: c.formality,
+            target: c.target,
           })),
         );
       } catch (e) {
@@ -164,6 +166,7 @@ export default function ClothesAddScreen({ navigation }: Props) {
           pattern: d.pattern,
           warmth: d.warmth,
           formality: d.formality,
+          target: d.target,
         });
       }
       // 옷 그림은 뒤에서 그린다(기다리지 않음). 실패하면 추천 화면에서 다시 시도한다.

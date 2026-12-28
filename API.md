@@ -27,12 +27,17 @@
 | POST | `/api/clothes` | 옷 사진 업로드 → AI 분석(Claude) → 옷별로 저장(미확정). 한 사진에 여러 벌이면 배열로 응답 |
 | PATCH | `/api/clothes/{id}` | 카테고리 확정 / 색상·계절 태그 수정 |
 | DELETE | `/api/clothes/{id}` | 옷 삭제 (S3 객체도 삭제) |
-| POST | `/api/recommendations` | 상황·분위기로 코디 1~3세트 추천 |
+| POST | `/api/recommendations` | 상황·분위기로 코디 1~2세트 추천 |
 | GET | `/api/recommendations/{id}` | 지난 추천 결과 조회 |
+| POST | `/api/recommendations/image?clothesIds=&character=&cachedOnly=` | 옷 조합의 착용 이미지 |
+| GET | `/api/recommendations/saved?character=` | 코디 보관함 |
+| GET | `/api/recommendations/home-image?character=` | 최근 착용 이미지 |
+| POST | `/api/clothes/{id}/garment` | 옷 SVG 그림 |
+| GET | `/api/characters/{A~D}` | 계절에 맞는 캐릭터 그림 (인증 없음) |
 
 #### `POST /api/auth/login`
 
-요청: `{ "provider": "kakao", "accessToken": "..." }`
+요청: `{ "provider": "kakao", "accessToken": "..." }` (지금은 임시 로그인 stub)
 응답: `{ "token": "<jwt>", "user": { "id": 1, "nickname": "..." } }`
 
 #### `POST /api/clothes` (multipart)
@@ -73,15 +78,21 @@
 
 > 추천 요청의 `prefs`(선택): `{ "pattern": "ANY|ONE|SOLID", "jeans": "MORE|NORMAL|LESS", "colors": ["CREAM"] }`. 없으면 `ONE`·`NORMAL`·빈 목록.
 
-> `GET /api/characters/{A|B}` → 기본 캐릭터 JPEG(인증 없음). `GET /api/recommendations/home-image?character=A` → `{ "imageUrl": "" 또는 최근 착용 이미지 }`.
+> `GET /api/characters/{A|B|C|D}` → 기본 캐릭터 JPEG(인증 없음). `GET /api/recommendations/home-image?character=A` → `{ "imageUrl": "" 또는 최근 착용 이미지 }`.
 
-> `POST /api/recommendations/{id}/image?setNo=1&character=A|B` → `{ "imageUrl": "..." }`. 처음에는 생성(20초 안팎), 이후 저장본. 키 없음 `503`, 한도 `429`, 생성 실패 `502`. 옷 사진이 Google 로 전송된다.
+> `POST /api/recommendations/image?clothesIds=1,2&character=A&cachedOnly=false` → `{ "imageUrl": "..." }`. `cachedOnly=true` 면 새로 만들지 않고, 저장분이 없으면 `""`. 성별이 안 맞는 옷이 있으면 `400`.
+>
+> `GET /api/recommendations/saved?character=A` → `[ { "imageUrl", "season": "winter"|null, "clothesIds": [1,2] } ]` (최신순).
+>
+> `POST /api/recommendations/{id}/image?setNo=1&character=A|B|C|D` → `{ "imageUrl": "..." }`. 처음에는 생성(20초 안팎), 이후 저장본. 키 없음 `503`, 한도 `429`, 생성 실패 `502`. 옷 사진이 Google 로 전송된다.
 
 > 옷 목록·등록 응답의 `box`는 사진 속 옷 위치 `[x1,y1,x2,y2]`(0~1 비율). 같은 사진의 옷들은 `imageUrl` 이 같다. `cutoutUrl` 은 새 등록에서는 비어 있다.
 
 > 옷 목록·등록 응답에는 그려 둔 옷이 있으면 `garmentSvg` 가 포함된다.
 
 > "다른 조합 보기"는 `seen`(이미 본 `recommendationId` 배열)을 함께 보낸다. 그 상의+하의 조합은 빠지고, 남은 조합이 없으면 `422`.
+
+> 추천 요청의 `gender`(`MALE`/`FEMALE`, 선택)는 맞는 옷과 공용 옷만 쓰게 하고, `character`(A~D, 선택)는 착용 이미지를 만들어 둔 조합을 우선한다. 옷 응답·`PATCH` 에는 `target`(`MALE`/`FEMALE`/`UNISEX`)이 있다.
 
 > 추천 요청의 `lat`·`lon` 은 선택(없으면 서울). 응답 `weather.desc` 예: `흐림, -2~8℃, 체감 7℃`. 날씨 조회에 실패하면 `weather` 가 `null`.
 
@@ -109,26 +120,21 @@
 
 ## B. 외부 API (백엔드가 호출)
 
-| 용도 | 후보 서비스 | 호출 시점 | 키 환경변수 | 상태 |
-|------|-------------|-----------|-------------|------|
-| 이미지 카테고리 분류 | Google Cloud Vision / AWS Rekognition | 옷 등록 시 1회 | `VISION_API_KEY` | **미정 (별도 논의)** |
-| 위치 기반 날씨 | OpenWeather / 기상청 | 추천 요청 시 | `WEATHER_API_KEY` | **미정 (별도 논의)** |
-| 소셜 로그인 | 카카오 / 구글 등 | 로그인 시 | provider별 시크릿 | **미정 (1종만)** |
-| 이미지 원본 저장 | AWS S3 | 옷 등록·삭제 시 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | 계획 |
-| 코디 추천 생성(선택) | LLM (예: Claude Haiku) | 추천 요청 시 | `ANTHROPIC_API_KEY` 등 | **미정 — MVP는 규칙 기반 우선** |
+| 용도 | 서비스 | 호출 시점 |
+|------|--------|-----------|
+| 옷 사진 분석 | Claude `claude-haiku-5-5` | 옷 등록 시 1회 |
+| 옷 SVG 그림 | Claude `claude-sonnet-5-6` | 옷마다 처음 1회 |
+| 착용 이미지 | Gemini `gemini-nano-banana-3` | `실사로 보기` (저장분이 없을 때) |
+| 날씨 | 기상청 API 허브 단기예보 | 추천 요청 시 (30분 캐시) |
 
-> Vision·날씨·추천 생성 방식은 `PROJECT_GOALS.md` §5에 "별도 논의" 항목으로 열려 있음.
-> 각 서비스의 정확한 엔드포인트·요금은 키 발급 시 공식 문서에서 확인하고 이 표를 갱신한다.
+키는 `application-local.yml` 에만 둔다. S3·소셜 로그인은 사용하지 않는다(로컬 저장, 임시 로그인).
 
 ---
 
-## C. 비용/호출 정책 (계획)
+## C. 비용/호출 정책
 
-| 항목 | 방향 |
-|------|------|
-| Vision API | 등록 시점 **1회만** 호출, 재분류는 사용자 수동 |
-| 날씨 API | 추천 요청당 1회, 짧은 시간 내 재요청은 캐시 |
-| 이미지 | S3 업로드 시 썸네일 리사이즈 고려 (전송량 절감) |
+- 하루 한도: 사용자 100, 전체 200 (분석·옷 그림·착용 이미지 합산)
+- 착용 이미지는 저장해 재사용한다. 자세한 방식은 [docs/작업방식.md](./docs/작업방식.md)
 
 ---
 

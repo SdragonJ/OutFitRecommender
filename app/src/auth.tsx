@@ -1,6 +1,7 @@
 // 로그인 상태(토큰)와 서버 주소. AsyncStorage 에 저장해서 앱을 껐다 켜도 유지된다.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
 interface AuthValue {
@@ -23,6 +24,8 @@ const FALLBACK_SERVER_URL = 'http://192.168.0.10:8082';
 const BACKEND_PORT = 8082;
 
 function detectServerUrl(): string | null {
+  // 웹: 페이지를 연 주소(PC)의 백엔드 포트
+  if (Platform.OS === 'web') return `http://${window.location.hostname}:${BACKEND_PORT}`;
   const host = Constants.expoConfig?.hostUri?.split(':')[0];
   if (!host || host.endsWith('.exp.direct')) return null;
   return `http://${host}:${BACKEND_PORT}`;

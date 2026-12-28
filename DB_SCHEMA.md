@@ -5,7 +5,7 @@
 > DB 스키마가 변경되면 `back/db/schema/*.sql`과 **이 파일을 함께** 수정합니다.
 > 업무 흐름은 [BUSINESS_FLOW.md](./BUSINESS_FLOW.md), API는 [API.md](./API.md)를 보세요.
 
-- 스키마 파일: `back/db/schema/00_database.sql`, `01_users.sql`, `02_clothes.sql`, `03_recommendation.sql`, `04_usage.sql`, `05_clothes_cutout.sql`, `06_clothes_garment.sql`, `07_clothes_attributes.sql` (작성됨, 로컬 DB 적용 완료)
+- 스키마 파일: `back/db/schema/00_database.sql`, `01_users.sql`, `02_clothes.sql`, `03_recommendation.sql`, `04_usage.sql`, `05_clothes_cutout.sql`, `06_clothes_garment.sql`, `07_clothes_attributes.sql`, `08_clothes_photo_box.sql`, `09_outfit_image.sql`, `10_clothes_target.sql` (로컬 DB 적용 완료)
 - 적용 스크립트: `back/scripts/setup-mysql.ps1` (작성됨)
 - JPA 는 `ddl-auto: validate` — 테이블은 위 SQL 로만 만들고 앱은 매핑만 검증
 - 로컬 MySQL 에 `setup-mysql.ps1` 로 적용하고 백엔드 기동(`ddl-auto: validate` 통과)까지 확인함 (2026.12.21)
@@ -22,6 +22,7 @@ erDiagram
     recommendation ||--|{ recommendation_item : "recommendation_id"
     clothes ||--o{ recommendation_item : "clothes_id"
     users ||--o{ ai_usage : "user_id"
+    users ||--o{ outfit_image : "user_id"
 ```
 
 ---
@@ -30,11 +31,12 @@ erDiagram
 
 | 테이블 | 설명 | 상태 |
 |--------|------|------|
-| `users` | 소셜 로그인 계정 | 🟡 SQL·엔티티 작성 (DB 미적용) |
-| `clothes` | 등록된 옷 1벌 (사진 URL + 메타데이터) | 🟡 SQL·엔티티 작성 (DB 미적용) |
-| `recommendation` | 추천 요청 1건 (상황·분위기·날씨) | 🟡 SQL·엔티티 작성 (DB 미적용) |
-| `recommendation_item` | 추천 결과 옷 1개 (세트 번호 + 슬롯) | 🟡 SQL·엔티티 작성 (DB 미적용) |
-| `ai_usage` | AI 사진 분석 하루 사용량 (사용자·날짜별 횟수) | ✅ 적용 완료 |
+| `users` | 계정 (임시 로그인) | ✅ |
+| `clothes` | 등록된 옷 1벌 (사진 URL + 메타데이터) | ✅ |
+| `recommendation` | 추천 요청 1건 (상황·분위기·날씨) | ✅ |
+| `recommendation_item` | 추천 결과 옷 1개 (세트 번호 + 슬롯) | ✅ |
+| `ai_usage` | AI 하루 사용량 (사용자·날짜별 횟수) | ✅ |
+| `outfit_image` | 착용 이미지 저장 | ✅ |
 
 카테고리·슬롯 값은 별도 코드 테이블 없이 애플리케이션 상수로 관리한다(MVP 단순화).
 
@@ -69,6 +71,7 @@ erDiagram
 | warmth | TINYINT | NULL | 두께 1~5 |
 | formality | TINYINT | NULL | 격식 1~5 |
 | color | VARCHAR(30) | NULL | 색상 태그 (선택) |
+| wear_target | VARCHAR(10) | NOT NULL | 착용 대상 `MALE` / `FEMALE` / `UNISEX`(기본). 10 SQL |
 | season | VARCHAR(10) | NULL | `SPRING` / `SUMMER` / `FALL` / `WINTER` / `ALL` (선택) |
 | ai_category | VARCHAR(10) | NULL | Vision API가 제안한 카테고리 |
 | ai_confidence | DECIMAL(4,3) | NULL | 제안 확신도 0~1 |
@@ -116,6 +119,7 @@ UNIQUE: `(recommendation_id, set_no, slot)` — 한 세트에서 슬롯당 옷 1
 | 날짜 | 내용 |
 |------|------|
 | 2026.08.31 | 문서 최초 작성 — `users` / `clothes` / `recommendation` / `recommendation_item` 4테이블 초안 |
+| 2026.12.28 | `clothes.wear_target` 추가, `outfit_image` 저장 키에 계절 추가, 문서를 현재 상태로 정리 |
 
 ### 3-5. `ai_usage`
 
@@ -130,4 +134,13 @@ AI(유료 API) 하루 사용량 제한용. 사용자별 / 서버 전체 하루 �
 - 인덱스: `idx_ai_usage_date(usage_date)` — 서버 전체 합계 조회용
 - 호출 직전에 +1 (`INSERT ... ON DUPLICATE KEY UPDATE`), AI 호출이 우리 쪽 잘못 없이 실패하면 −1 로 되돌린다.
 
-> `outfit_image`(09 SQL): `user_id` + `cache_key`(캐릭터:옷 id 목록) PK, `image_url`, `created_at`. 착용 이미지 캐시(FEATURE_SPEC D19).
+### 3-6. `outfit_image`
+
+착용 이미지 캐시이자 코디 보관함의 원본 (FEATURE_SPEC D19·D24).
+
+| 컬럼 | 타입 | 키 | 설명 |
+|------|------|----|------|
+| user_id | BIGINT | PK(with cache_key) | 사용자 |
+| cache_key | VARCHAR(120) | PK | `캐릭터-기본값-계절-계절값:옷id목록` (예전 것은 `캐릭터-값:옷id목록`) |
+| image_url | VARCHAR(500) | | 저장한 이미지 |
+| created_at | TIMESTAMP | | |

@@ -97,6 +97,9 @@ public class ClothesService {
                 c.setPattern(item.pattern());
                 c.setWarmth(item.warmth());
                 c.setFormality(item.formality());
+                if (item.target() != null) {
+                    c.setTarget(item.target());
+                }
                 c.setConfirmed("N");
                 if (single) {
                     // 사용자가 직접 보낸 값이 있으면 그것을 우선한다.
@@ -159,6 +162,9 @@ public class ClothesService {
         }
         if (req.season() != null) {
             c.setSeason(req.season());
+        }
+        if (req.target() != null) {
+            c.setTarget(req.target());
         }
         return c; // dirty checking flush
     }

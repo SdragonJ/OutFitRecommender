@@ -94,4 +94,15 @@ class OutfitScorerTest {
         assertEquals(padding, sets.get(0).get(Category.OUTER));
         assertEquals(1, sets.size());
     }
+
+    @Test
+    void savedComboComesFirstEvenIfRecentlyShown() {
+        Clothes top = clothes(1, "WHITE", "셔츠", 2);
+        Clothes black = clothes(2, "BLACK", "슬랙스", 3);
+        Clothes grey = clothes(3, "GREY", "슬랙스", 3);
+        var sets = OutfitScorer.recommend(List.of(top), List.of(black, grey), List.of(), List.of(),
+                new OutfitScorer.Context("약속", "캐주얼", 20, false, false, false, Set.of(1L, 3L), Set.of(), null,
+                        Set.of(OutfitScorer.comboKey(List.of(3L, 1L)))), 2);
+        assertEquals(grey, sets.get(0).get(Category.BOTTOM));
+    }
 }

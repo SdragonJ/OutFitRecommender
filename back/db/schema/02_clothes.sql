@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS clothes (
     garment_svg    MEDIUMTEXT   NULL     COMMENT '캐릭터에 입히는 옷 SVG 조각 (AI 생성)',
     color          VARCHAR(30)  NULL     COMMENT '색상 태그 (선택)',
     sub_type       VARCHAR(30)  NULL     COMMENT '세부 종류 (셔츠, 니트, 슬랙스 ...)',
+    wear_target    VARCHAR(10)  NOT NULL DEFAULT 'UNISEX' COMMENT '착용 대상 MALE/FEMALE/UNISEX',
     pattern        VARCHAR(10)  NULL     COMMENT 'SOLID / STRIPE / CHECK / PRINT',
     warmth         TINYINT      NULL     COMMENT '두께 1(아주 얇음)~5(패딩급)',
     formality      TINYINT      NULL     COMMENT '격식 1(운동복)~5(정장)',

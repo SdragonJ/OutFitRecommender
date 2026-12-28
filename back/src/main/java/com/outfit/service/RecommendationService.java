@@ -4,6 +4,7 @@ import com.outfit.domain.Category;
 import com.outfit.domain.Clothes;
 import com.outfit.domain.Recommendation;
 import com.outfit.domain.RecommendationItem;
+import com.outfit.domain.Target;
 import com.outfit.dto.RecommendationDtos.ClothesRef;
 import com.outfit.dto.RecommendationDtos.ItemDto;
 import com.outfit.dto.RecommendationDtos.RecommendationRequest;
@@ -35,7 +36,7 @@ import java.util.stream.Collectors;
 @Service
 public class RecommendationService {
 
-    private static final int MAX_SETS = 3;
+    private static final int MAX_SETS = 2;
     private static final double DEFAULT_LAT = 37.5665;   // 서울시청
     private static final double DEFAULT_LON = 126.9780;
 
@@ -43,15 +44,18 @@ public class RecommendationService {
     private final RecommendationRepository recoRepo;
     private final RecommendationItemRepository itemRepo;
     private final WeatherService weather;
+    private final OutfitImageService outfitImages;
 
     public RecommendationService(ClothesRepository clothesRepo,
                                  RecommendationRepository recoRepo,
                                  RecommendationItemRepository itemRepo,
-                                 WeatherService weather) {
+                                 WeatherService weather,
+                                 OutfitImageService outfitImages) {
         this.clothesRepo = clothesRepo;
         this.recoRepo = recoRepo;
         this.itemRepo = itemRepo;
         this.weather = weather;
+        this.outfitImages = outfitImages;
     }
 
     @Transactional
@@ -64,15 +68,15 @@ public class RecommendationService {
         double lon = req.lon() != null ? req.lon() : DEFAULT_LON;
         WeatherService.Weather w = weather.current(lat, lon);
 
-        List<Clothes> tops = confirmed(userId, Category.TOP);
-        List<Clothes> bottoms = confirmed(userId, Category.BOTTOM);
-        List<Clothes> shoes = confirmed(userId, Category.SHOES);
-        List<Clothes> outers = confirmed(userId, Category.OUTER);
+        List<Clothes> tops = confirmed(userId, Category.TOP, req.gender());
+        List<Clothes> bottoms = confirmed(userId, Category.BOTTOM, req.gender());
+        List<Clothes> shoes = confirmed(userId, Category.SHOES, req.gender());
+        List<Clothes> outers = confirmed(userId, Category.OUTER, req.gender());
 
         // 신발은 선택: 없어도 상의+하의만으로 추천한다 (신발 사진을 안 올리는 경우가 많아서).
         if (tops.isEmpty() || bottoms.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
-                    "추천에 필요한 옷이 부족합니다 (상의·하의 각 1벌 이상 확정 필요)");
+                    "추천에 필요한 옷이 부족합니다 (선택한 성별 또는 공용 상의·하의 각 1벌 이상 필요)");
         }
         String weatherText = w == null ? null
                 : w.description() + (req.lat() == null || req.lon() == null ? " (서울)" : "");
@@ -91,7 +95,8 @@ public class RecommendationService {
                 month >= 11 || month <= 3,
                 recent,
                 shownPairs(userId, req.seen()),
-                req.prefs());
+                req.prefs(),
+                req.character() == null ? Set.of() : outfitImages.savedCombos(userId, req.character()));
 
         Recommendation reco = new Recommendation();
         reco.setUserId(userId);
@@ -146,8 +151,8 @@ public class RecommendationService {
         Map<Integer, List<ItemDto>> bySet = new java.util.LinkedHashMap<>();
         for (RecommendationItem it : items) {
             Clothes c = clothesById.get(it.getClothesId());
-            ClothesRef ref = c != null ? new ClothesRef(c.getId(), c.getImageUrl(), c.getCutoutUrl(), c.getGarmentSvg(), c.getSubType(), c.getWarmth())
-                    : new ClothesRef(it.getClothesId(), null, null, null, null, null);
+            ClothesRef ref = c != null ? new ClothesRef(c.getId(), c.getImageUrl(), c.getCutoutUrl(), c.getGarmentSvg(), c.getSubType(), c.getWarmth(), c.getTarget())
+                    : new ClothesRef(it.getClothesId(), null, null, null, null, null, null);
             bySet.computeIfAbsent(it.getSetNo(), k -> new ArrayList<>()).add(new ItemDto(it.getSlot(), ref));
         }
         List<SetDto> sets = bySet.entrySet().stream()
@@ -184,10 +189,12 @@ public class RecommendationService {
                          Long recoId, int setNo, Category slot, Clothes clothes) {
         sink.add(new RecommendationItem(recoId, setNo, clothes.getId(), slot));
         dtoSink.add(new ItemDto(slot, new ClothesRef(clothes.getId(), clothes.getImageUrl(), clothes.getCutoutUrl(), clothes.getGarmentSvg(),
-                clothes.getSubType(), clothes.getWarmth())));
+                clothes.getSubType(), clothes.getWarmth(), clothes.getTarget())));
     }
 
-    private List<Clothes> confirmed(Long userId, Category category) {
-        return clothesRepo.findByUserIdAndConfirmedAndCategory(userId, "Y", category);
+    private List<Clothes> confirmed(Long userId, Category category, Target gender) {
+        return clothesRepo.findByUserIdAndConfirmedAndCategory(userId, "Y", category).stream()
+                .filter(c -> c.getTarget().fits(gender))
+                .toList();
     }
 }

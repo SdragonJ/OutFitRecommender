@@ -4,8 +4,9 @@ import React, { useCallback, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { api, resolveImageUrl } from '../api/client';
 import { useAuth } from '../auth';
-import { characterImage, CHARACTERS, useCharacter } from '../character';
-import { Button, Chip } from '../components/ui';
+import { characterImage, useCharacter } from '../character';
+import CharacterPicker from '../components/CharacterPicker';
+import { Button } from '../components/ui';
 import type { RootStackParamList } from '../navigation/types';
 import { useTheme } from '../theme';
 
@@ -17,10 +18,12 @@ export default function HomeScreen({ navigation }: Props) {
   const { serverUrl, token } = useAuth();
   const { character, setCharacterId } = useCharacter();
   const [latest, setLatest] = useState<{ character: string; url: string }>();
+  const [stamp, setStamp] = useState(0); // 화면에 올 때마다 기본 그림을 다시 받는다
 
   useFocusEffect(
     useCallback(() => {
       let stopped = false;
+      setStamp(Date.now());
       api
         .homeImage(serverUrl, token!, character)
         .then(({ imageUrl }) => !stopped && setLatest({ character, url: imageUrl }))
@@ -34,23 +37,34 @@ export default function HomeScreen({ navigation }: Props) {
   const uri =
     latest?.character === character && latest.url
       ? resolveImageUrl(serverUrl, latest.url)
-      : characterImage(serverUrl, character);
+      : `${characterImage(serverUrl, character)}&t=${stamp}`;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <View style={styles.pick}>
-        {CHARACTERS.map((c) => (
-          <Chip key={c.id} label={c.name} selected={c.id === character} onPress={() => setCharacterId(c.id)} />
-        ))}
+        <CharacterPicker character={character} onChange={setCharacterId} />
       </View>
       <View style={[styles.stage, { backgroundColor: colors.soft }]}>
         <Image source={{ uri }} style={styles.photo} resizeMode="contain" />
       </View>
       <View style={{ gap: 8 }}>
-        <Button title="오늘의 코디 추천" onPress={() => navigation.navigate('RecommendChat')} />
-        <Button title="입혀보기" secondary onPress={() => navigation.navigate('TryOn')} />
-        <Button title="옷 등록" secondary onPress={() => navigation.navigate('ClothesAdd')} />
-        <Button title="내 옷장" secondary onPress={() => navigation.navigate('Closet')} />
+        <View style={styles.buttons}>
+          <View style={styles.cell}>
+            <Button title="오늘의 코디 추천" onPress={() => navigation.navigate('RecommendChat')} />
+          </View>
+          <View style={styles.cell}>
+            <Button title="입혀보기" secondary onPress={() => navigation.navigate('TryOn')} />
+          </View>
+        </View>
+        <View style={styles.buttons}>
+          <View style={styles.cell}>
+            <Button title="옷 등록" secondary onPress={() => navigation.navigate('ClothesAdd')} />
+          </View>
+          <View style={styles.cell}>
+            <Button title="내 옷장" secondary onPress={() => navigation.navigate('Closet')} />
+          </View>
+        </View>
+        <Button title="코디 보관함" secondary onPress={() => navigation.navigate('SavedOutfits')} />
       </View>
     </View>
   );
@@ -58,7 +72,9 @@ export default function HomeScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 16, gap: 12 },
-  pick: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
+  pick: { alignItems: 'flex-start' },
+  buttons: { flexDirection: 'row', gap: 8 },
+  cell: { flex: 1 },
   stage: { flex: 1, borderRadius: 24, overflow: 'hidden' },
   photo: { width: '100%', height: '100%' },
 });

@@ -19,6 +19,9 @@ const BODIES: Record<CharacterId, Body> = {
     ],
     arm: 1.12,
   },
+  // 인형풍(C)은 착용 이미지가 AI 그림이고, 2D 로 보여 줄 때만 담백한 체형을 쓴다
+  C: { torso: [[345, 1.2], [420, 1.14], [500, 1.06], [580, 1.14], [915, 1.08]], arm: 1.14 },
+  D: { torso: [[345, 1.4], [500, 1.28], [915, 1.26]], arm: 1.32 },
   B: {
     torso: [[345, 1.62], [410, 1.56], [500, 1.34], [560, 1.3], [915, 1.34]],
     arm: 1.52,
@@ -58,7 +61,7 @@ function below(id: string, y: number, inner: string): string {
 
 /** @param fitted 상의가 몸의 선이 드러나는 옷인지. 상의가 없으면(기본 티) 항상 드러난다. */
 export function avatarSvg(character: CharacterId, garments: Garments = {}, fitted = false): string {
-  const female = character === 'A';
+  const female = character === 'A' || character === 'C';
   const body = BODIES[character];
   const fit = (svg: string) => warp(svg, body);
   const bottom = garments.BOTTOM ?? P.DEFAULT_BOTTOM;
@@ -78,7 +81,7 @@ export function avatarSvg(character: CharacterId, garments: Garments = {}, fitte
     fit(P.HANDS),
     lower(widen(female ? 1.22 : 1.75, P.NECK)),
     fit(inner + top),
-    female && !garments.OUTER && (fitted || !garments.TOP) ? BUST : '',
+    character === 'A' && !garments.OUTER && (fitted || !garments.TOP) ? BUST : '',
     fit(garments.OUTER ?? ''),
     lower(widen(female ? 1.14 : 1.18, female ? P.HEAD_A : P.HEAD_B)),
   ];

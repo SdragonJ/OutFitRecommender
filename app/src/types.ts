@@ -59,7 +59,12 @@ export const PATTERN_LABEL: Record<Pattern, string> = {
 export const WARMTH_LABEL: Record<number, string> = { 1: '아주 얇음', 2: '얇음', 3: '보통', 4: '두꺼움', 5: '패딩급' };
 export const FORMALITY_LABEL: Record<number, string> = { 1: '운동복', 2: '편한 옷', 3: '캐주얼', 4: '단정', 5: '정장' };
 
+export type Target = 'MALE' | 'FEMALE' | 'UNISEX';
+
+export const TARGET_LABEL: Record<Target, string> = { FEMALE: '여성', MALE: '남성', UNISEX: '공용' };
+
 export interface Clothes {
+  target?: Target;
   id: number;
   imageUrl: string;
   /** 사진 속 옷 위치 [x1,y1,x2,y2] (0~1). 있으면 imageUrl 은 자르지 않은 원본 */
@@ -91,7 +96,14 @@ export interface RecommendationResponse {
     setNo: number;
     items: {
       slot: Category;
-      clothes: { id: number; imageUrl: string | null; cutoutUrl?: string | null; garmentSvg?: string | null; subType?: string | null; warmth?: number | null };
+      clothes: { id: number; imageUrl: string | null; cutoutUrl?: string | null; garmentSvg?: string | null; subType?: string | null; warmth?: number | null; target?: Target | null };
     }[];
   }[];
+}
+
+/** 코디 보관함의 한 장. season 은 예전에 만든 것이면 null. */
+export interface SavedOutfit {
+  imageUrl: string;
+  season: 'spring' | 'summer' | 'fall' | 'winter' | null;
+  clothesIds: number[];
 }

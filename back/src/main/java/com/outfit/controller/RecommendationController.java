@@ -1,5 +1,6 @@
 package com.outfit.controller;
 
+import com.outfit.dto.RecommendationDtos;
 import com.outfit.dto.RecommendationDtos.RecommendationRequest;
 import com.outfit.dto.RecommendationDtos.RecommendationResponse;
 import com.outfit.service.AuthService;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -48,6 +50,23 @@ public class RecommendationController {
                                      @RequestParam String character) {
         Long userId = authService.resolveUserId(auth);
         return Map.of("imageUrl", outfitImageService.imageFor(userId, id, setNo, character));
+    }
+
+    /** 추천 결과에서 벗기거나 바꾼 옷 조합의 착용 이미지. */
+    @PostMapping("/image")
+    public Map<String, String> customImage(@RequestHeader(HttpHeaders.AUTHORIZATION) String auth,
+                                           @RequestParam List<Long> clothesIds,
+                                           @RequestParam String character,
+                                           @RequestParam(defaultValue = "false") boolean cachedOnly) {
+        Long userId = authService.resolveUserId(auth);
+        return Map.of("imageUrl", outfitImageService.imageForClothes(userId, clothesIds, character, cachedOnly));
+    }
+
+    /** 코디 보관함. */
+    @GetMapping("/saved")
+    public List<RecommendationDtos.SavedOutfit> saved(@RequestHeader(HttpHeaders.AUTHORIZATION) String auth,
+                                                      @RequestParam String character) {
+        return outfitImageService.saved(authService.resolveUserId(auth), character);
     }
 
     /** 첫 화면용: 가장 최근 착용 이미지. 아직 없으면 imageUrl 이 빈 문자열. */

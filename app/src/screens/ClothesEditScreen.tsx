@@ -27,6 +27,7 @@ export default function ClothesEditScreen({ navigation, route }: Props) {
     pattern: clothes.pattern,
     warmth: clothes.warmth,
     formality: clothes.formality,
+    target: clothes.target,
   });
 
   const run = async (title: string, work: () => Promise<unknown>) => {

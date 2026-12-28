@@ -11,6 +11,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /** 옷장에서 가능한 조합에 점수를 매겨 좋은 순서로 고른다. DB·날씨 조회 없이 계산만 한다. */
 final class OutfitScorer {
@@ -21,10 +22,16 @@ final class OutfitScorer {
      * @param recent    최근 추천에 나온 옷 id
      * @param shown     이미 보여 준 상의+하의 조합 ({@link #pairKey})
      * @param prefs     사용자 선호. null 이면 기본값
+     * @param saved     착용 이미지를 만들어 둔 조합 ({@link #comboKey})
      */
     record Context(String place, String mood, Integer feelsLike, boolean rain, boolean wideRange,
                    boolean coldMonth, Set<Long> recent, Set<String> shown,
-                   RecommendationDtos.Prefs prefs) {
+                   RecommendationDtos.Prefs prefs, Set<String> saved) {
+
+        Context(String place, String mood, Integer feelsLike, boolean rain, boolean wideRange,
+                boolean coldMonth, Set<Long> recent, Set<String> shown, RecommendationDtos.Prefs prefs) {
+            this(place, mood, feelsLike, rain, wideRange, coldMonth, recent, shown, prefs, Set.of());
+        }
     }
 
     private record Scored(Map<Category, Clothes> items, double score) {
@@ -102,6 +109,11 @@ final class OutfitScorer {
         return picked;
     }
 
+    /** 옷 순서와 상관없이 같은 조합이면 같은 값. */
+    static String comboKey(List<Long> clothesIds) {
+        return clothesIds.stream().sorted().map(String::valueOf).collect(Collectors.joining(","));
+    }
+
     static String pairKey(Long topId, Long bottomId) {
         return topId + ":" + bottomId;
     }
@@ -150,9 +162,14 @@ final class OutfitScorer {
                     .filter(c -> c.getColor() != null && prefs.colors().contains(c.getColor()))
                     .count();
         }
-        score -= ScoringRules.RECENT_PENALTY * items.values().stream()
-                .filter(c -> ctx.recent().contains(c.getId()))
-                .count();
+        // 저장해 둔 조합은 우선한다. 방금 본 옷이어도 감점하지 않는다 (감점하면 저장분이 다시 안 나온다).
+        if (ctx.saved().contains(comboKey(items.values().stream().map(Clothes::getId).toList()))) {
+            score += ScoringRules.SAVED_BONUS;
+        } else {
+            score -= ScoringRules.RECENT_PENALTY * items.values().stream()
+                    .filter(c -> ctx.recent().contains(c.getId()))
+                    .count();
+        }
         return score;
     }
 

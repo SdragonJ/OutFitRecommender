@@ -5,6 +5,7 @@ import com.outfit.domain.Category;
 import com.outfit.domain.Clothes;
 import com.outfit.domain.Pattern;
 import com.outfit.domain.Season;
+import com.outfit.domain.Target;
 import com.outfit.service.PhotoBox;
 
 import java.math.BigDecimal;
@@ -30,6 +31,7 @@ public final class ClothesDtos {
             Integer warmth,
             Integer formality,
             Season season,
+            Target target,
             Category aiCategory,
             BigDecimal aiConfidence,
             boolean confirmed
@@ -37,7 +39,7 @@ public final class ClothesDtos {
         public static ClothesResponse of(Clothes c) {
             return new ClothesResponse(
                     c.getId(), c.getImageUrl(), PhotoBox.parse(c.getPhotoBox()), c.getCutoutUrl(), c.getGarmentSvg(), c.getCategory(), c.getColor(),
-                    c.getSubType(), c.getPattern(), c.getWarmth(), c.getFormality(), c.getSeason(),
+                    c.getSubType(), c.getPattern(), c.getWarmth(), c.getFormality(), c.getSeason(), c.getTarget(),
                     c.getAiCategory(), c.getAiConfidence(), c.isConfirmed());
         }
     }
@@ -50,7 +52,8 @@ public final class ClothesDtos {
             String subType,
             Pattern pattern,
             Integer warmth,
-            Integer formality
+            Integer formality,
+            Target target
     ) {
     }
 }

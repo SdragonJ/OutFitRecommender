@@ -1,6 +1,7 @@
 package com.outfit.dto;
 
 import com.outfit.domain.Category;
+import com.outfit.domain.Target;
 
 import java.util.List;
 
@@ -10,6 +11,10 @@ public final class RecommendationDtos {
     }
 
     /** {@code POST /api/recommendations} 요청. */
+    /** 코디 보관함의 한 장. season 은 예전에 만든 것이면 null. */
+    public record SavedOutfit(String imageUrl, String season, List<Long> clothesIds) {
+    }
+
     public record RecommendationRequest(
             String place,
             String mood,
@@ -18,7 +23,11 @@ public final class RecommendationDtos {
             /* "다른 조합 보기": 이미 본 추천 id. 거기 나온 상의+하의 조합은 빼고 고른다. */
             List<Long> seen,
             /* 사용자 선호 (없으면 기본값) */
-            Prefs prefs
+            Prefs prefs,
+            /* 고른 캐릭터의 성별(MALE/FEMALE). 맞는 옷과 공용 옷만 추천한다. */
+            Target gender,
+            /* 고른 캐릭터(A~D). 그 캐릭터로 만들어 둔 조합을 우선한다. */
+            String character
     ) {
     }
 
@@ -35,7 +44,7 @@ public final class RecommendationDtos {
     }
 
     public record ClothesRef(Long id, String imageUrl, String cutoutUrl, String garmentSvg,
-                             String subType, Integer warmth) {
+                             String subType, Integer warmth, Target target) {
     }
 
     public record ItemDto(Category slot, ClothesRef clothes) {

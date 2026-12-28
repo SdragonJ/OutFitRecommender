@@ -14,6 +14,7 @@ import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import com.outfit.config.OutfitProperties;
 import com.outfit.domain.Category;
 import com.outfit.domain.Pattern;
+import com.outfit.domain.Target;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -63,6 +64,7 @@ public class ClaudeVisionService implements VisionService {
               - warmth: 1 to 5 by fabric thickness (1 = very thin summer wear, 3 = regular long sleeve or \
             trousers, 5 = padded winter coat).
               - formality: 1 to 5 (1 = sportswear, 3 = everyday casual, 5 = formal suit).
+              - target: who the garment is cut for, MALE, FEMALE or UNISEX. Use UNISEX when unsure.
               - confidence: 0 to 1, how sure you are about category and color.
               - x1, y1, x2, y2: tight bounding box of that piece in pixels of this image, origin at the top-left.""";
 
@@ -141,7 +143,7 @@ public class ClaudeVisionService implements VisionService {
                 double conf = Math.max(0.0, Math.min(1.0, d.confidence));
                 Box box = new Box(clamp(d.x1, width), clamp(d.y1, height), clamp(d.x2, width), clamp(d.y2, height));
                 items.add(new Item(category, limit(blankToNull(d.subType), 30), color, parsePattern(d.pattern),
-                        level(d.warmth), level(d.formality), conf, box));
+                        level(d.warmth), level(d.formality), parseTarget(d.target), conf, box));
             }
         }
         return new Analysis(Math.max(0, r.peopleCount), mergeShoes(items));
@@ -165,10 +167,18 @@ public class ClaudeVisionService implements VisionService {
                 continue;
             }
             Item m = merged.get(same);
-            merged.set(same, new Item(m.category(), m.subType(), m.colorName(), m.pattern(), m.warmth(), m.formality(),
+            merged.set(same, new Item(m.category(), m.subType(), m.colorName(), m.pattern(), m.warmth(), m.formality(), m.target(),
                     m.confidence(), union(m.box(), item.box())));
         }
         return merged;
+    }
+
+    private static Target parseTarget(String value) {
+        try {
+            return Target.valueOf(value == null ? "" : value.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            return Target.UNISEX;
+        }
     }
 
     private static Box union(Box a, Box b) {
@@ -262,6 +272,8 @@ public class ClaudeVisionService implements VisionService {
         public int warmth;
         @JsonPropertyDescription("Formality from 1 (sportswear) to 5 (formal suit)")
         public int formality;
+        @JsonPropertyDescription("MALE, FEMALE or UNISEX")
+        public String target;
         @JsonPropertyDescription("Confidence from 0 to 1")
         public double confidence;
         @JsonPropertyDescription("Bounding box left edge in pixels")

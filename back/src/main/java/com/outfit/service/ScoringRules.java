@@ -66,6 +66,8 @@ final class ScoringRules {
     static final Map<String, Integer> PLACE_FORMALITY =
             Map.of("회사", 4, "학교", 3, "데이트", 4, "약속", 3, "운동", 1);
     static final Map<String, Integer> MOOD_FORMALITY = Map.of("포멀", 5, "캐주얼", 3, "미니멀", 3);
+    /** 착용 이미지를 이미 만들어 둔 조합의 가산점. 날씨·상황 점수를 크게 뒤집지 않을 정도 (비용 절감) */
+    static final double SAVED_BONUS = 2.0;
     static final int FORMALITY_DEFAULT = 3;
     static final double FORMALITY_MAX_SCORE = 3.0;
 

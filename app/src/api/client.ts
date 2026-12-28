@@ -1,6 +1,8 @@
 // 백엔드 호출 래퍼 (fetch). 엔드포인트는 API.md 기준.
+import { Platform } from 'react-native';
+import { loadCharacterId, loadGender } from '../character';
 import { loadPrefs } from '../prefs';
-import { Category, Clothes, LoginResponse, Pattern, RecommendationResponse, Season } from '../types';
+import { Category, Clothes, LoginResponse, Pattern, RecommendationResponse, Season, Target, SavedOutfit } from '../types';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -61,9 +63,19 @@ export const api = {
   // Expo SDK 의 전역 fetch 는 {uri,name,type} 파일 첨부를 지원하지 않는다
   // ("Unsupported FormDataPart implementation"). React Native 의 XMLHttpRequest 는 지원하므로 업로드만 XHR 로 보낸다.
   uploadClothes: (serverUrl: string, token: string, image: { uri: string; name: string; type: string }) =>
-    new Promise<Clothes[]>((resolve, reject) => {
+    new Promise<Clothes[]>(async (resolve, reject) => {
       const form = new FormData();
-      form.append('image', image as unknown as Blob);
+      if (Platform.OS === 'web') {
+        // 브라우저는 {uri,name,type} 를 모르므로 실제 파일 데이터로 바꿔 붙인다
+        try {
+          form.append('image', await (await fetch(image.uri)).blob(), image.name);
+        } catch {
+          reject(new ApiError(0, '사진을 읽지 못했어요.'));
+          return;
+        }
+      } else {
+        form.append('image', image as unknown as Blob);
+      }
 
       const xhr = new XMLHttpRequest();
       xhr.open('POST', serverUrl.replace(/\/+$/, '') + '/api/clothes');
@@ -105,6 +117,7 @@ export const api = {
       pattern?: Pattern;
       warmth?: number;
       formality?: number;
+      target?: Target;
     },
   ) => request<Clothes>(serverUrl, `/api/clothes/${id}`, { method: 'PATCH', token, json: patch }),
 
@@ -115,12 +128,17 @@ export const api = {
   drawGarment: (serverUrl: string, token: string, clothesId: number) =>
     request<{ garmentSvg: string }>(serverUrl, `/api/clothes/${clothesId}/garment`, { method: 'POST', token }),
 
-  /** 코디를 캐릭터에 입힌 이미지. 처음이면 20초 안팎 걸린다. */
-  outfitImage: (serverUrl: string, token: string, id: number, setNo: number, character: string) =>
-    request<{ imageUrl: string }>(serverUrl, `/api/recommendations/${id}/image?setNo=${setNo}&character=${character}`, {
-      method: 'POST',
-      token,
-    }),
+  /** 옷 조합의 착용 이미지. cachedOnly 면 저장해 둔 것만 찾는다(없으면 imageUrl 이 빈 문자열, 비용 없음). */
+  customImage: (serverUrl: string, token: string, clothesIds: number[], character: string, cachedOnly: boolean) =>
+    request<{ imageUrl: string }>(
+      serverUrl,
+      `/api/recommendations/image?clothesIds=${clothesIds.join(',')}&character=${character}&cachedOnly=${cachedOnly}`,
+      { method: 'POST', token },
+    ),
+
+  /** 코디 보관함: 만들어 둔 착용 이미지 */
+  savedOutfits: (serverUrl: string, token: string, character: string) =>
+    request<SavedOutfit[]>(serverUrl, `/api/recommendations/saved?character=${character}`, { token }),
 
   homeImage: (serverUrl: string, token: string, character: string) =>
     request<{ imageUrl: string }>(serverUrl, `/api/recommendations/home-image?character=${character}`, { token }),
@@ -132,7 +150,7 @@ export const api = {
     request<RecommendationResponse>(serverUrl, '/api/recommendations', {
       method: 'POST',
       token,
-      json: { place, mood, ...coords, seen, prefs: await loadPrefs() },
+      json: { place, mood, ...coords, seen, prefs: await loadPrefs(), gender: await loadGender(), character: await loadCharacterId() },
     }),
 };
 
