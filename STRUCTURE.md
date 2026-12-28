@@ -21,19 +21,18 @@ flowchart LR
   end
 
   subgraph Ext["외부"]
-    S3[("S3<br/>옷 사진 원본")]
-    VIS["Claude API<br/>(옷 사진 분석)"]
+    S3[("S3 (미구현)<br/>지금은 PC 로컬 폴더")]
+    VIS["Claude API<br/>(옷 분석·옷 그림)"]
+    IMG["Gemini API<br/>(착용 이미지)"]
     WX["날씨 API"]
-    LOGIN["소셜 로그인"]
   end
 
   APP -->|"HTTP API"| B
   B -->|"JPA / JDBC"| DB
   B --> S3
   B --> VIS
+  B --> IMG
   B --> WX
-  APP --> LOGIN
-  B --> LOGIN
 ```
 
 - 앱은 DB에 직접 붙지 않는다. **Back만** MySQL·S3·외부 API에 연결한다.
@@ -52,7 +51,12 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  L["⓪ 로그인"] --> C["① 옷장"]
+  L["⓪ 로그인"] --> H["첫 화면"]
+  H --> C["① 옷장"]
+  H --> A
+  H --> R
+  H --> S["설정 · 내 취향"]
+  C --> E["옷 수정"]
   C --> A["② 옷 등록"]
   A --> C
   C --> R["③ 추천 요청 (대화형)"]
@@ -60,9 +64,12 @@ flowchart LR
   RR --> R
 ```
 
-| 화면 | 파일(계획) | 핵심 |
+| 화면 | 파일 | 핵심 |
 |------|-----------|------|
-| ⓪ 로그인 | `screens/LoginScreen` | 소셜 로그인 1종 |
+| ⓪ 로그인 | `screens/LoginScreen` | 닉네임 임시 로그인 |
+| 첫 화면 | `screens/HomeScreen` | 최근 착용 모습 + 추천·등록·옷장 |
+| 설정 · 내 취향 | `screens/SettingsScreen`, `PreferenceScreen` | 색 설정, 추천 선호 |
+| 옷 수정 | `screens/ClothesEditScreen` | 저장한 옷 값 고치기 |
 | ① 옷장 | `screens/ClosetScreen` | 카테고리 탭 + 그리드 |
 | ② 옷 등록 | `screens/ClothesAddScreen` | 카메라/갤러리 → 업로드 → AI 분석 → 옷별 확인 카드(수정·빼기) → 저장 |
 | ③ 추천 요청 | `screens/RecommendChatScreen` | 버튼 선택형 질문 + 날씨 자동 |
@@ -70,7 +77,7 @@ flowchart LR
 
 ---
 
-## 3. 폴더 구조 ( [미착수] / [골격 착수]=코드 있음·빌드/DB 검증 전 )
+## 3. 폴더 구조
 
 ```
 OutFitRecommender/                  ← 프로젝트 루트 (C:\Project\OutFitRecommender)
@@ -87,19 +94,21 @@ OutFitRecommender/                  ← 프로젝트 루트 (C:\Project\OutFitRe
 │   ├── settings.json               ← Stop 훅 등록 (문서 갱신 점검)
 │   └── hooks/check-docs.sh         ← 코드는 바뀌었는데 DEV_LOG.md 가 안 바뀌면 종료를 막고 알림
 ├── .gitignore
-├── app/                            ← React Native + Expo 앱  [골격 착수]
+├── app/                            ← React Native + Expo 앱
 │   ├── package.json
 │   ├── app.json                    ← Expo 설정
 │   └── src/
 │       ├── screens/                ← Login, Home, Settings, Closet, ClothesAdd, RecommendChat, RecommendResult, Preference, ClothesEdit
-│       ├── components/             ← ClothesCard, CategoryTab, ChoiceButton, Avatar(캐릭터+옷 SVG), GarmentThumb(옷 미리보기), ClothesFields(옷 정보 입력)
+│       ├── components/             ← ClothesCard, CategoryTab, ChoiceButton, Avatar(캐릭터+옷 SVG), GarmentThumb(옷 미리보기), ClothesFields(옷 정보 입력), PhotoWithBoxes(원본 사진+빨간 표시)
 │       ├── character.ts            ← 캐릭터(여자·남자) 선택 저장(AsyncStorage)
 │       ├── avatarParts.ts / avatarSvg.ts  ← 캐릭터 SVG 조각 + 옷 합성
 │       ├── warp.ts             ← 체형별 폭 변형 (여자·남자)
 │       ├── navigation/             ← 스택 네비게이터
-│       ├── api/                    ← Back 호출 (axios/fetch 래퍼)
-│       └── types/
-└── back/                           ← Spring Boot 3.3.5 (Gradle) 백엔드  [골격 착수]
+│       ├── api/client.ts          ← Back 호출
+│       ├── auth.tsx · theme.tsx · prefs.ts · location.ts
+│   (app/scripts/start.js      ← npm start 실행 스크립트)
+│       └── types.ts
+└── back/                           ← Spring Boot 3.3.5 (Gradle) 백엔드
     ├── build.gradle · settings.gradle
     ├── gradlew · gradle/wrapper/   ← Gradle Wrapper 8.10.2
     ├── db/
@@ -108,29 +117,32 @@ OutFitRecommender/                  ← 프로젝트 루트 (C:\Project\OutFitRe
     │       ├── 01_users.sql
     │       ├── 02_clothes.sql
     │       ├── 03_recommendation.sql   ← recommendation + recommendation_item
-    │       └── 04_usage.sql        ← ai_usage (AI 하루 사용량)
+    │       ├── 04_usage.sql        ← ai_usage (AI 하루 사용량)
+    │       └── 05~09_*.sql         ← 배경 제거·옷 그림·속성·사진 위치·착용 이미지
     ├── scripts/
     │   └── setup-mysql.ps1         ← DB·스키마 적용 (PowerShell)
     └── src/main/
         ├── java/com/outfit/
         │   ├── OutfitApplication.java
         │   ├── config/             ← OutfitProperties, WebConfig(CORS), StaticFilesConfig(/files/**)
-        │   ├── controller/         ← Health, Auth, Clothes, Recommendation, GlobalExceptionHandler
-        │   ├── domain/             ← User, Clothes, Recommendation, RecommendationItem + Category/Season enum
+        │   ├── controller/         ← Health, Auth, Clothes, Recommendation, Character, GlobalExceptionHandler
+        │   ├── domain/             ← User, Clothes, Recommendation, RecommendationItem + Category/Season/Pattern enum
         │   ├── dto/                ← AuthDtos, ClothesDtos, RecommendationDtos
         │   ├── repository/         ← User/Clothes/Recommendation/RecommendationItem Repository
         │   └── service/            ← ClothesService, RecommendationService,
         │                              ImageProcessor(사진 축소·자르기), BackgroundRemover(배경 제거, ONNX), GarmentService(옷 SVG 생성), SvgSanitizer, AiUsageService(AI 하루 한도),
         │                              StorageService→LocalStorageService,
         │                              VisionService→ClaudeVisionService(claude) / StubVisionService(stub),
-        │                              WeatherService→StubWeatherService, AuthService→StubAuthService
+        │                              WeatherService→KmaWeatherService(KmaGrid) / StubWeatherService, AuthService→StubAuthService,
+        │                              OutfitScorer·ScoringRules(추천 점수), OutfitImageService, ImageGenerator→GeminiImageGenerator, PhotoBox
         └── resources/
             ├── application.yml
             ├── application-local.yml.example   ← DB·AI 키 등 템플릿 (실제 application-local.yml 은 gitignore)
-            └── application-local.yml           ← (로컬 전용) DB 비번 + Claude API 키
+            ├── application-local.yml           ← (로컬 전용) DB 비번 + API 키
+            └── characters/A.jpg · B.jpg        ← 착용 이미지의 기본 캐릭터
 ```
 
-> 미정 항목(로그인 종류·Vision·날씨·S3)은 `xxxService` 인터페이스 + `StubXxx` 구현으로만 두고,
+> 외부 연동은 `xxxService` 인터페이스 뒤에 두고 `application.yml` 의 `outfit.*` 설정으로 바꾼다. S3 와 소셜 로그인은 미구현.
 > 벤더가 정해지면 `application.yml` 의 `outfit.*.provider` 값을 바꾸고 실제 구현체를 추가한다.
 
 ---
@@ -140,4 +152,4 @@ OutFitRecommender/                  ← 프로젝트 루트 (C:\Project\OutFitRe
 - App → Back 호출: `http://<PC 로컬 IP>:8082` (실기기 Expo Go는 `localhost` 안 됨 — 같은 Wi-Fi의 PC IP 사용)
 - Back DB: `localhost:3306` / database `outfit`
 - 민감 정보(DB 비번, S3 키, Vision/날씨 키, 소셜 로그인 시크릿)는 `application-local.yml` / `mysql.local.env`에만. **커밋 금지**
-- 옷 사진 원본은 S3에만, DB엔 URL만
+- 옷 사진 원본은 저장소(지금은 로컬 폴더)에만, DB엔 URL만
