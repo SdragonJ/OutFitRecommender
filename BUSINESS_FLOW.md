@@ -134,6 +134,6 @@ sequenceDiagram
 
 ## 6. MVP 구현 범위
 
-항목별 상태는 [PROJECT_GOALS.md](./PROJECT_GOALS.md) 와 [README.md](./README.md) 를 봅니다. 다음 작업은 입혀보기(D20)와 애니풍 캐릭터(D21)입니다.
+항목별 상태는 [PROJECT_GOALS.md](./PROJECT_GOALS.md) 와 [README.md](./README.md) 를 봅니다. 첫 화면의 `입혀보기`에서는 추천 없이 내 옷을 눌러 2D 캐릭터에 바로 입혀 봅니다(D20). 다음 작업은 애니풍 캐릭터(D21)입니다.
 
 흐름·화면이 바뀌면 이 문서와 `DB_SCHEMA.md`, `DEV_LOG.md`를 함께 갱신합니다.

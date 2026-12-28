@@ -6,6 +6,7 @@ export type RootStackParamList = {
   RecommendChat: undefined;
   // place·mood·coords·seen 은 "다른 조합 보기" 에 쓴다
   Home: undefined;
+  TryOn: undefined;
   Settings: undefined;
   Preference: undefined;
   ClothesEdit: { clothes: Clothes };

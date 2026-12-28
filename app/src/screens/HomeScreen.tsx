@@ -48,6 +48,7 @@ export default function HomeScreen({ navigation }: Props) {
       </View>
       <View style={{ gap: 8 }}>
         <Button title="오늘의 코디 추천" onPress={() => navigation.navigate('RecommendChat')} />
+        <Button title="입혀보기" secondary onPress={() => navigation.navigate('TryOn')} />
         <Button title="옷 등록" secondary onPress={() => navigation.navigate('ClothesAdd')} />
         <Button title="내 옷장" secondary onPress={() => navigation.navigate('Closet')} />
       </View>

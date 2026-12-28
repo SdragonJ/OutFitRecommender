@@ -68,6 +68,7 @@ flowchart LR
 |------|-----------|------|
 | ⓪ 로그인 | `screens/LoginScreen` | 닉네임 임시 로그인 |
 | 첫 화면 | `screens/HomeScreen` | 최근 착용 모습 + 추천·등록·옷장 |
+| 입혀보기 | `screens/TryOnScreen` | 내 옷을 눌러 2D 캐릭터에 바로 입혀 보기 |
 | 설정 · 내 취향 | `screens/SettingsScreen`, `PreferenceScreen` | 색 설정, 추천 선호 |
 | 옷 수정 | `screens/ClothesEditScreen` | 저장한 옷 값 고치기 |
 | ① 옷장 | `screens/ClosetScreen` | 카테고리 탭 + 그리드 |
