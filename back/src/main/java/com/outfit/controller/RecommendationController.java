@@ -65,8 +65,9 @@ public class RecommendationController {
     /** 코디 보관함. */
     @GetMapping("/saved")
     public List<RecommendationDtos.SavedOutfit> saved(@RequestHeader(HttpHeaders.AUTHORIZATION) String auth,
-                                                      @RequestParam String character) {
-        return outfitImageService.saved(authService.resolveUserId(auth), character);
+                                                      @RequestParam String character,
+                                                      @RequestParam(defaultValue = "false") boolean today) {
+        return outfitImageService.saved(authService.resolveUserId(auth), character, today);
     }
 
     /** 첫 화면용: 가장 최근 착용 이미지. 아직 없으면 imageUrl 이 빈 문자열. */

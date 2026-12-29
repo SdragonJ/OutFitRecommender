@@ -1,17 +1,20 @@
 import { useFocusEffect } from '@react-navigation/native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api, resolveImageUrl } from '../api/client';
 import { useAuth } from '../auth';
-import { useCharacter } from '../character';
+import { CHARACTERS, useCharacter } from '../character';
 import CharacterPicker from '../components/CharacterPicker';
+import type { RootStackParamList } from '../navigation/types';
 import { useTheme } from '../theme';
 import type { Clothes, SavedOutfit } from '../types';
 
 const SEASON_LABEL: Record<string, string> = { spring: '봄', summer: '여름', fall: '가을', winter: '겨울' };
 
 /** 코디 보관함: 만들어 둔 착용 이미지를 모아 본다. 새로 만들지 않아 비용이 들지 않는다. */
-export default function SavedOutfitsScreen() {
+export default function SavedOutfitsScreen({ route }: NativeStackScreenProps<RootStackParamList, 'SavedOutfits'>) {
+  const today = !!route.params?.today; // 오늘 새로 만든 조합 (캐릭터 구분 없이)
   const { colors } = useTheme();
   const { serverUrl, token } = useAuth();
   const { character, setCharacterId } = useCharacter();
@@ -22,7 +25,10 @@ export default function SavedOutfitsScreen() {
   useFocusEffect(
     useCallback(() => {
       let stopped = false;
-      Promise.all([api.savedOutfits(serverUrl, token!, character), api.listClothes(serverUrl, token!)])
+      const outfits = today
+        ? Promise.all(CHARACTERS.map((c) => api.savedOutfits(serverUrl, token!, c.id, true))).then((all) => all.flat())
+        : api.savedOutfits(serverUrl, token!, character);
+      Promise.all([outfits, api.listClothes(serverUrl, token!)])
         .then(([items, clothes]) => {
           if (stopped) return;
           setCloset(clothes);
@@ -32,7 +38,7 @@ export default function SavedOutfitsScreen() {
       return () => {
         stopped = true;
       };
-    }, [serverUrl, token, character]),
+    }, [serverUrl, token, character, today]),
   );
 
   const ready = list?.character === character;
@@ -41,7 +47,7 @@ export default function SavedOutfitsScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
-      <CharacterPicker character={character} onChange={setCharacterId} />
+      {!today && <CharacterPicker character={character} onChange={setCharacterId} />}
       {!ready ? (
         <ActivityIndicator color={colors.text} />
       ) : list.items.length === 0 ? (

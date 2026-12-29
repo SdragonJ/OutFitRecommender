@@ -10,7 +10,7 @@ export type RootStackParamList = {
   Settings: undefined;
   Preference: undefined;
   ClothesEdit: { clothes: Clothes };
-  SavedOutfits: undefined;
+  SavedOutfits: { today?: boolean } | undefined;
   Favorite: undefined;
   RecommendResult: {
     recommendationId: number;

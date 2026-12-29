@@ -19,20 +19,11 @@ public final class CharacterAssets {
 
     /**
      * 지금 계절 배경의 캐릭터 그림(characters/season/C_winter.jpg). 없으면 기본 그림(characters/C.jpg).
-     * 여름은 기본 그림이 그대로 여름 배경이다. 기본 그림을 계절 그림보다 나중에 바꾸면 새 기본 그림을 쓴다.
+     * 여름은 기본 그림이 그대로 여름 배경이다. 기본 그림을 바꾸면 계절 그림도 다시 만들어야 한다.
      */
     public static byte[] readCharacter(String id) {
         String base = "characters/" + id + ".jpg";
         String seasonal = "characters/season/" + id + "_" + season() + ".jpg";
-        Path root = Path.of("src/main/resources");
-        try {
-            if (Files.isRegularFile(root.resolve(base)) && Files.isRegularFile(root.resolve(seasonal))
-                    && Files.getLastModifiedTime(root.resolve(base)).compareTo(Files.getLastModifiedTime(root.resolve(seasonal))) > 0) {
-                return read(base);
-            }
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
         byte[] image = read(seasonal);
         return image != null ? image : read(base);
     }

@@ -58,6 +58,7 @@ flowchart LR
   H --> S["설정 · 내 취향"]
   H --> T["입혀보기"]
   H --> V["코디 보관함"]
+  H --> F["선호 코디 추천"]
   C --> E["옷 수정"]
   C --> A["② 옷 등록"]
   A --> C
@@ -69,15 +70,16 @@ flowchart LR
 | 화면 | 파일 | 핵심 |
 |------|-----------|------|
 | ⓪ 로그인 | `screens/LoginScreen` | 닉네임 임시 로그인 |
-| 첫 화면 | `screens/HomeScreen` | 최근 착용 모습 + 추천·입혀보기·등록·옷장·보관함 |
+| 첫 화면 | `screens/HomeScreen` | 최근 착용 모습 + 오늘의 추천·선호 추천·입혀보기·옷장(옷 등록)·보관함 |
 | 코디 보관함 | `screens/SavedOutfitsScreen` | 만들어 둔 착용 이미지 모아 보기 |
-| 입혀보기 | `screens/TryOnScreen` | 내 옷을 눌러 2D 캐릭터에 바로 입혀 보기 |
+| 입혀보기 | `screens/TryOnScreen` | 아우터·상의·하의·신발 칸에서 옷을 골라 `입혀보기`로 착용 이미지 생성, 좋아요 |
+| 선호 코디 추천 | `screens/FavoriteScreen` | 좋아요한 조합 중 하나를 보여 주기 |
 | 설정 · 내 취향 | `screens/SettingsScreen`, `PreferenceScreen` | 색 설정, 추천 선호 |
 | 옷 수정 | `screens/ClothesEditScreen` | 저장한 옷 값 고치기 |
 | ① 옷장 | `screens/ClosetScreen` | 카테고리 탭 + 그리드 |
 | ② 옷 등록 | `screens/ClothesAddScreen` | 카메라/갤러리 → 업로드 → AI 분석 → 옷별 확인 카드(수정·빼기) → 저장 |
 | ③ 추천 요청 | `screens/RecommendChatScreen` | 버튼 선택형 질문 + 날씨 자동 |
-| ④ 추천 결과 | `screens/RecommendResultScreen` | 캐릭터 선택 + 세트 2개 + 옷 벗기·바꾸기 + `실사로 보기` + "다른 조합" |
+| ④ 추천 결과 | `screens/RecommendResultScreen` | 캐릭터 선택 + 세트 2개 + 옷 벗기·바꾸기 + 착용 이미지 자동 생성(옷을 바꾸면 `입혀보기`) + 좋아요 + "다른 조합" |
 
 ---
 
@@ -104,8 +106,8 @@ OutFitRecommender/                  ← 프로젝트 루트 (C:\Project\OutFitRe
 │   ├── package.json
 │   ├── app.json                    ← Expo 설정
 │   └── src/
-│       ├── screens/                ← Login, Home, Settings, Closet, ClothesAdd, RecommendChat, RecommendResult, Preference, ClothesEdit, TryOn, SavedOutfits
-│       ├── components/             ← ClothesCard, CategoryTab, ChoiceButton, Avatar(캐릭터+옷 SVG), GarmentThumb(옷 미리보기), CharacterPicker(스타일·남녀 선택), ClothesFields(옷 정보 입력), PhotoWithBoxes(원본 사진+빨간 표시)
+│       ├── screens/                ← Login, Home, Settings, Closet, ClothesAdd, RecommendChat, RecommendResult, Preference, ClothesEdit, TryOn, SavedOutfits, Favorite
+│       ├── components/             ← ClothesCard, CategoryTab, ChoiceButton, Avatar(캐릭터+옷 SVG), GarmentThumb(옷 미리보기), CharacterPicker(스타일·남녀 선택), ClothesFields(옷 정보 입력), PhotoWithBoxes(원본 사진+빨간 표시), OutfitPicker(옷 고르기), HeartButton(좋아요)
 │       ├── character.ts            ← 캐릭터(A~D) 선택 저장(AsyncStorage)
 │       ├── webSupport.ts       ← 웹 브라우저용 보완(알림창)
 │       ├── avatarParts.ts / avatarSvg.ts  ← 캐릭터 SVG 조각 + 옷 합성
@@ -125,14 +127,14 @@ OutFitRecommender/                  ← 프로젝트 루트 (C:\Project\OutFitRe
     │       ├── 02_clothes.sql
     │       ├── 03_recommendation.sql   ← recommendation + recommendation_item
     │       ├── 04_usage.sql        ← ai_usage (AI 하루 사용량)
-    │       └── 05~10_*.sql         ← 배경 제거·옷 그림·속성·사진 위치·착용 이미지·착용 대상
+    │       └── 05~11_*.sql         ← 배경 제거·옷 그림·속성·사진 위치·착용 이미지·착용 대상·좋아요
     ├── scripts/
     │   └── setup-mysql.ps1         ← DB·스키마 적용 (PowerShell)
     └── src/main/
         ├── java/com/outfit/
         │   ├── OutfitApplication.java
         │   ├── config/             ← OutfitProperties, WebConfig(CORS), StaticFilesConfig(/files/**)
-        │   ├── controller/         ← Health, Auth, Clothes, Recommendation, Character, GlobalExceptionHandler
+        │   ├── controller/         ← Health, Auth, Clothes, Recommendation, Like, Character, GlobalExceptionHandler
         │   ├── domain/             ← User, Clothes, Recommendation, RecommendationItem + Category/Season/Pattern/Target enum
         │   ├── dto/                ← AuthDtos, ClothesDtos, RecommendationDtos
         │   ├── repository/         ← User/Clothes/Recommendation/RecommendationItem Repository

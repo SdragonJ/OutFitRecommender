@@ -5,7 +5,7 @@
 > DB 스키마가 변경되면 `back/db/schema/*.sql`과 **이 파일을 함께** 수정합니다.
 > 업무 흐름은 [BUSINESS_FLOW.md](./BUSINESS_FLOW.md), API는 [API.md](./API.md)를 보세요.
 
-- 스키마 파일: `back/db/schema/00_database.sql`, `01_users.sql`, `02_clothes.sql`, `03_recommendation.sql`, `04_usage.sql`, `05_clothes_cutout.sql`, `06_clothes_garment.sql`, `07_clothes_attributes.sql`, `08_clothes_photo_box.sql`, `09_outfit_image.sql`, `10_clothes_target.sql` (로컬 DB 적용 완료)
+- 스키마 파일: `back/db/schema/00_database.sql`, `01_users.sql`, `02_clothes.sql`, `03_recommendation.sql`, `04_usage.sql`, `05_clothes_cutout.sql`, `06_clothes_garment.sql`, `07_clothes_attributes.sql`, `08_clothes_photo_box.sql`, `09_outfit_image.sql`, `10_clothes_target.sql`, `11_outfit_like.sql` (로컬 DB 적용 완료)
 - 적용 스크립트: `back/scripts/setup-mysql.ps1` (작성됨)
 - JPA 는 `ddl-auto: validate` — 테이블은 위 SQL 로만 만들고 앱은 매핑만 검증
 - 로컬 MySQL 에 `setup-mysql.ps1` 로 적용하고 백엔드 기동(`ddl-auto: validate` 통과)까지 확인함 (2026.12.21)
@@ -23,6 +23,7 @@ erDiagram
     clothes ||--o{ recommendation_item : "clothes_id"
     users ||--o{ ai_usage : "user_id"
     users ||--o{ outfit_image : "user_id"
+    users ||--o{ outfit_like : "user_id"
 ```
 
 ---
@@ -37,6 +38,7 @@ erDiagram
 | `recommendation_item` | 추천 결과 옷 1개 (세트 번호 + 슬롯) | ✅ |
 | `ai_usage` | AI 하루 사용량 (사용자·날짜별 횟수) | ✅ |
 | `outfit_image` | 착용 이미지 저장 | ✅ |
+| `outfit_like` | 좋아요한 조합. 키: 사용자 + 캐릭터 + 옷 id 목록(오름차순). JPA 없이 `JdbcTemplate` | ✅ |
 
 카테고리·슬롯 값은 별도 코드 테이블 없이 애플리케이션 상수로 관리한다(MVP 단순화).
 

@@ -34,6 +34,10 @@ public class OutfitImageService {
 
     private static final Logger log = LoggerFactory.getLogger(OutfitImageService.class);
 
+    /** 원피스는 '상의'라고 하면 아래에 기본 반바지가 남는다. */
+    private static final String DRESS_PART = "a one-piece dress that covers both the upper and lower body; "
+            + "replace the shorts of Image 1 with its skirt and do not add trousers, shorts or a separate skirt";
+
     private static final Map<Category, String> PART = Map.of(
             Category.TOP, "the top (upper-body garment)",
             Category.BOTTOM, "the bottom (trousers, shorts or skirt)",
@@ -132,7 +136,8 @@ public class OutfitImageService {
             for (Clothes c : clothes) {
                 inputs.add(garmentPhoto(c));
                 prompt.append("Image ").append(inputs.size()).append(" shows ")
-                        .append(PART.get(c.getCategory())).append(". ");
+                        .append(c.getCategory() == Category.TOP && OutfitScorer.isDress(c) ? DRESS_PART : PART.get(c.getCategory()))
+                        .append(". ");
             }
 
             // 지시문은 캐릭터별 파일(resources/prompts/character-*.txt)에서 읽는다
@@ -163,10 +168,11 @@ public class OutfitImageService {
     }
 
     /** 코디 보관함: 이 캐릭터로 만들어 둔 착용 이미지 전부 (최신 것부터). */
-    public List<RecommendationDtos.SavedOutfit> saved(Long userId, String character) {
+    public List<RecommendationDtos.SavedOutfit> saved(Long userId, String character, boolean today) {
         requireCharacter(character);
         return jdbc.query(
-                "SELECT cache_key, image_url FROM outfit_image WHERE user_id = ? AND cache_key LIKE ? ORDER BY created_at DESC",
+                "SELECT cache_key, image_url FROM outfit_image WHERE user_id = ? AND cache_key LIKE ? "
+                        + (today ? "AND created_at >= CURDATE() " : "") + "ORDER BY created_at DESC",
                 (rs, n) -> {
                     String[] key = rs.getString("cache_key").split(":", 2);
                     String[] version = key[0].split("-"); // 캐릭터-기본값-계절-계절값

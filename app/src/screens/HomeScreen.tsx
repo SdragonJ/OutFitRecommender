@@ -64,7 +64,14 @@ export default function HomeScreen({ navigation }: Props) {
             <Button title="내 옷장(옷 등록)" secondary onPress={() => navigation.navigate('Closet')} />
           </View>
         </View>
-        <Button title="코디 보관함" secondary onPress={() => navigation.navigate('SavedOutfits')} />
+        <View style={styles.buttons}>
+          <View style={styles.cell}>
+            <Button title="코디 보관함" secondary onPress={() => navigation.navigate('SavedOutfits')} />
+          </View>
+          <View style={styles.cell}>
+            <Button title="오늘의 조합 기록" secondary onPress={() => navigation.navigate('SavedOutfits', { today: true })} />
+          </View>
+        </View>
       </View>
     </View>
   );

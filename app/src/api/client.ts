@@ -147,8 +147,8 @@ export const api = {
     }),
 
   /** 코디 보관함: 만들어 둔 착용 이미지 */
-  savedOutfits: (serverUrl: string, token: string, character: string) =>
-    request<SavedOutfit[]>(serverUrl, `/api/recommendations/saved?character=${character}`, { token }),
+  savedOutfits: (serverUrl: string, token: string, character: string, today = false) =>
+    request<SavedOutfit[]>(serverUrl, `/api/recommendations/saved?character=${character}&today=${today}`, { token }),
 
   homeImage: (serverUrl: string, token: string, character: string) =>
     request<{ imageUrl: string }>(serverUrl, `/api/recommendations/home-image?character=${character}`, { token }),

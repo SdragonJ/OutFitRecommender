@@ -32,6 +32,8 @@
 | POST | `/api/recommendations/image?clothesIds=&character=&cachedOnly=` | 옷 조합의 착용 이미지 |
 | GET | `/api/recommendations/saved?character=` | 코디 보관함 |
 | GET | `/api/recommendations/home-image?character=` | 최근 착용 이미지 |
+| GET | `/api/likes?character=` | 좋아요한 조합(옷 id 목록). 삭제한 옷이 있는 조합은 제외 |
+| PUT | `/api/likes?clothesIds=&character=&liked=` | 좋아요 저장·취소 |
 | POST | `/api/clothes/{id}/garment` | 옷 SVG 그림 |
 | GET | `/api/characters/{A~D}` | 계절에 맞는 캐릭터 그림 (인증 없음) |
 
@@ -124,7 +126,7 @@
 |------|--------|-----------|
 | 옷 사진 분석 | Claude `claude-haiku-5-5` | 옷 등록 시 1회 |
 | 옷 SVG 그림 | Claude `claude-sonnet-5-6` | 옷마다 처음 1회 |
-| 착용 이미지 | Gemini `gemini-nano-banana-3` | `실사로 보기` (저장분이 없을 때) |
+| 착용 이미지 | Gemini `gemini-nano-banana-3` | 추천 결과 자동·`입혀보기` 버튼 (저장분이 없을 때) |
 | 날씨 | 기상청 API 허브 단기예보 | 추천 요청 시 (30분 캐시) |
 
 키는 `application-local.yml` 에만 둔다. S3·소셜 로그인은 사용하지 않는다(로컬 저장, 임시 로그인).

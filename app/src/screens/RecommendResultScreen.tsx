@@ -7,8 +7,9 @@ import { characterImage, fits, useCharacter } from '../character';
 import CharacterPicker from '../components/CharacterPicker';
 import type { Garments } from '../avatarSvg';
 import HeartButton from '../components/HeartButton';
+import GarmentThumb from '../components/GarmentThumb';
 import OutfitPicker from '../components/OutfitPicker';
-import { Button, Chip } from '../components/ui';
+import { Button } from '../components/ui';
 import type { RootStackParamList } from '../navigation/types';
 import { useTheme } from '../theme';
 import { CATEGORY_LABEL, Category, Clothes, RecommendationResponse, isDress } from '../types';
@@ -130,6 +131,10 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
   };
 
   const showOthers = async () => {
+    if (data && index + 1 < data.sets.length) {
+      setIndex(index + 1);
+      return;
+    }
     const { place, mood, coords, seen } = route.params;
     setLoadingMore(true);
     try {
@@ -185,22 +190,10 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
 
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
-      {data.weather && (
-        <View style={[styles.weather, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={{ color: colors.text, fontWeight: '800', fontSize: 18 }}>{data.weather.temp}℃</Text>
-          <Text style={{ color: colors.subText, fontSize: 12, flex: 1 }}>{data.weather.desc}</Text>
-        </View>
-      )}
-
-      <View style={styles.tabs}>
-        {data.sets.map((s, i) => (
-          <Chip key={s.setNo} label={`코디 ${s.setNo}`} selected={s === set} onPress={() => setIndex(i)} />
-        ))}
-      </View>
-
       <CharacterPicker character={character} onChange={setCharacterId} />
 
-      <View style={[styles.stage, { backgroundColor: colors.soft }]}>
+      <View style={styles.look}>
+      <View style={[styles.stage, styles.lookPhoto, { backgroundColor: colors.soft }]}>
         {mismatch ? (
           <>
             <Image source={{ uri: characterImage(serverUrl, character) }} style={styles.photo} resizeMode="contain" />
@@ -242,6 +235,21 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
         {error && <Text style={{ color: '#4a3238', fontSize: 12 }}>{error} 다시 고르면 재시도해요.</Text>}
       </View>
 
+      <View style={styles.side}>
+        {SLOT_ORDER.map((slot) => {
+          const c = worn[slot];
+          if (!c) return null;
+          const name = c.subType || CATEGORY_LABEL[slot];
+          return (
+            <View key={slot} style={{ gap: 2 }}>
+              <GarmentThumb svg={garments[slot]} category={slot} dress={isDress(c)} photo={resolveImageUrl(serverUrl, c.imageUrl)} />
+              <Text style={{ color: colors.subText, fontSize: 11, textAlign: 'center' }} numberOfLines={1}>{name}</Text>
+            </View>
+          );
+        })}
+      </View>
+      </View>
+
       <OutfitPicker
         key={set.setNo}
         slots={slots}
@@ -272,8 +280,9 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  weather: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderRadius: 16, padding: 12 },
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  look: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
+  lookPhoto: { flex: 1 },
+  side: { width: 72, gap: 8 },
   stage: { alignItems: 'center', paddingVertical: 8, borderRadius: 24 },
   photo: { width: '100%', aspectRatio: 3 / 4, borderRadius: 20 },
   make: { alignSelf: 'stretch', paddingHorizontal: 12, paddingTop: 8 },
