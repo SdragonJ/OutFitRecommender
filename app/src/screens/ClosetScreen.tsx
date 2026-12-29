@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { api, resolveImageUrl } from '../api/client';
 import { useAuth } from '../auth';
+import { fits, useCharacter } from '../character';
+import CharacterPicker from '../components/CharacterPicker';
 import GarmentThumb from '../components/GarmentThumb';
 import PhotoWithBoxes from '../components/PhotoWithBoxes';
 import { Button, Chip } from '../components/ui';
@@ -23,6 +25,9 @@ export default function ClosetScreen({ navigation }: Props) {
   const [selected, setSelected] = useState<number[] | null>(null); // null 이면 선택 모드 아님
   const [deleting, setDeleting] = useState(false);
   const [drawError, setDrawError] = useState<string>();
+  const { character, setCharacterId } = useCharacter();
+  // 고른 캐릭터의 옷과 공용 옷만 보여 준다
+  const visible = items.filter((c) => fits(c.target, character));
   const tried = useRef(new Set<number>()); // 이번에 이미 그려 본 옷 (실패해도 반복해서 부르지 않는다)
   const drawing = useRef(false);
 
@@ -117,11 +122,21 @@ export default function ClosetScreen({ navigation }: Props) {
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <View style={styles.header}>
         <Text style={{ color: colors.text, fontSize: 22, fontWeight: '800' }}>
-          {nickname}님의 옷장 <Text style={{ color: colors.subText, fontSize: 13, fontWeight: '400' }}>{items.length}벌</Text>
+          {nickname}님의 옷장 <Text style={{ color: colors.subText, fontSize: 13, fontWeight: '400' }}>{visible.length}벌</Text>
         </Text>
         <Pressable onPress={signOut}>
           <Text style={{ color: colors.subText }}>로그아웃</Text>
         </Pressable>
+      </View>
+
+      <View style={{ marginBottom: 12 }}>
+        <CharacterPicker
+          character={character}
+          onChange={(id) => {
+            setCharacterId(id);
+            if (selected) setSelected([]); // 안 보이게 된 옷이 지워지지 않게
+          }}
+        />
       </View>
 
       <View style={styles.chips}>
@@ -135,10 +150,10 @@ export default function ClosetScreen({ navigation }: Props) {
         {selected && (
           <Pressable
             hitSlop={8}
-            onPress={() => setSelected(selected.length === items.length ? [] : items.map((c) => c.id))}
+            onPress={() => setSelected(selected.length === visible.length ? [] : visible.map((c) => c.id))}
           >
             <Text style={{ color: colors.primary, fontWeight: '700' }}>
-              {selected.length === items.length ? '전체 해제' : '전체 선택'}
+              {selected.length === visible.length ? '전체 해제' : '전체 선택'}
             </Text>
           </Pressable>
         )}
@@ -156,7 +171,7 @@ export default function ClosetScreen({ navigation }: Props) {
       {loading && <ActivityIndicator color={colors.text} style={{ marginVertical: 8 }} />}
 
       <FlatList
-        data={items}
+        data={visible}
         keyExtractor={(c) => String(c.id)}
         numColumns={2}
         columnWrapperStyle={{ gap: 12 }}

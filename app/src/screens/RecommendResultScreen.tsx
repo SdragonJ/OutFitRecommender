@@ -3,10 +3,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api, resolveImageUrl } from '../api/client';
 import { useAuth } from '../auth';
-import { characterImage, fits, useCharacter } from '../character';
+import { autoPhoto, characterImage, fits, useCharacter } from '../character';
 import CharacterPicker from '../components/CharacterPicker';
 import type { Garments } from '../avatarSvg';
-import GarmentThumb from '../components/GarmentThumb';
+import OutfitPicker from '../components/OutfitPicker';
 import { Button, Chip } from '../components/ui';
 import type { RootStackParamList } from '../navigation/types';
 import { useTheme } from '../theme';
@@ -62,7 +62,6 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
 
   // 추천 결과에서 직접 바꾼 옷. 코디 번호 → 슬롯 → 옷 id (null 이면 벗은 상태)
   const [changes, setChanges] = useState<Record<number, Partial<Record<Category, number | null>>>>({});
-  const [picking, setPicking] = useState<Category | null>(null); // 옷 목록을 열어 둔 슬롯
   const [closet, setCloset] = useState<Clothes[]>([]);
 
   useEffect(() => {
@@ -102,11 +101,12 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
       .catch((e: Error) => setPhotos((p) => ({ ...p, [key]: { error: e.message } })));
   };
 
-  // 저장해 둔 이미지가 있으면 버튼 없이 바로 보여준다
+  // 저장해 둔 이미지가 있으면 버튼 없이 바로 보여준다.
+  // 남자 캐릭터의 추천 그대로인 코디는 저장분이 없으면 바로 만든다(서버가 저장해 둔 것은 다시 만들지 않는다).
   useEffect(() => {
     if (!photoKey || requested.current.has(photoKey)) return;
     requested.current.add(photoKey);
-    loadPhoto(photoKey, true);
+    loadPhoto(photoKey, edited || !autoPhoto(character));
   }, [photoKey]);
 
   const change = (no: number, slot: Category, id: number | null) =>
@@ -115,7 +115,6 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
   /** 목록에서 고른 옷을 입힌다. 그림이 없는 옷은 이때 한 번만 그린다. */
   const pick = async (no: number, c: Clothes) => {
     change(no, c.category!, c.id);
-    setPicking(null);
     if (c.garmentSvg || drawn[c.id]) return;
     setFailed(({ [c.id]: _, ...rest }) => rest);
     try {
@@ -179,7 +178,6 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
   const photo = photoKey ? photos[photoKey] : undefined;
   // 신발은 추천에 있거나 내 옷장에 있을 때만 칸을 만든다
   const slots = SLOT_ORDER.filter((s) => s !== 'SHOES' || worn[s] || closet.some((c) => c.category === s));
-  const choices = closet.filter((c) => c.category === picking && fits(c.target, character));
 
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
@@ -192,7 +190,7 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
 
       <View style={styles.tabs}>
         {data.sets.map((s, i) => (
-          <Chip key={s.setNo} label={`코디 ${s.setNo}`} selected={s === set} onPress={() => { setIndex(i); setPicking(null); }} />
+          <Chip key={s.setNo} label={`코디 ${s.setNo}`} selected={s === set} onPress={() => setIndex(i)} />
         ))}
       </View>
 
@@ -237,63 +235,15 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
         {error && <Text style={{ color: '#4a3238', fontSize: 12 }}>{error} 다시 고르면 재시도해요.</Text>}
       </View>
 
-      <View style={styles.row}>
-        {slots.map((slot) => {
-          const c = worn[slot];
-          return (
-            <Pressable
-              key={slot}
-              onPress={() => setPicking(picking === slot ? null : slot)}
-              style={[styles.item, { backgroundColor: colors.surface, borderColor: picking === slot ? colors.primary : 'transparent' }]}
-            >
-              {c ? (
-                <GarmentThumb
-                  svg={garments[slot]}
-                  category={slot}
-                  photo={resolveImageUrl(serverUrl, c.cutoutUrl ?? c.imageUrl)}
-                />
-              ) : (
-                <View style={styles.empty}>
-                  <Text style={{ color: colors.subText, fontSize: 28 }}>+</Text>
-                </View>
-              )}
-              <Text style={{ color: colors.subText, fontSize: 12 }}>{CATEGORY_LABEL[slot]}</Text>
-              {c && (
-                <Pressable
-                  onPress={() => change(set.setNo, slot, null)}
-                  hitSlop={8}
-                  accessibilityLabel={`${CATEGORY_LABEL[slot]} 벗기`}
-                  style={[styles.remove, { backgroundColor: colors.bg, borderColor: colors.border }]}
-                >
-                  <Text style={{ color: colors.text, fontSize: 13, fontWeight: '800' }}>✕</Text>
-                </Pressable>
-              )}
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {picking &&
-        (choices.length === 0 ? (
-          <Text style={{ color: colors.subText, textAlign: 'center' }}>등록한 {CATEGORY_LABEL[picking]} 옷이 없어요.</Text>
-        ) : (
-          <ScrollView horizontal contentContainerStyle={{ gap: 8 }}>
-            {choices.map((c) => (
-              <Pressable
-                key={c.id}
-                onPress={() => pick(set.setNo, c)}
-                style={[styles.choice, { backgroundColor: colors.surface, borderColor: worn[picking]?.id === c.id ? colors.primary : 'transparent' }]}
-              >
-                <GarmentThumb
-                  svg={c.garmentSvg ?? drawn[c.id]}
-                  category={picking}
-                  photo={resolveImageUrl(serverUrl, c.cutoutUrl ?? c.imageUrl)}
-                />
-              </Pressable>
-            ))}
-          </ScrollView>
-        ))}
-
+      <OutfitPicker
+        key={set.setNo}
+        slots={slots}
+        worn={worn}
+        closet={closet.filter((c) => fits(c.target, character))}
+        svgOf={(c) => c.garmentSvg ?? drawn[c.id]}
+        onPick={(c) => pick(set.setNo, c)}
+        onRemove={(slot) => change(set.setNo, slot, null)}
+      />
 
       <View style={styles.row}>
         <View style={styles.cell}>
@@ -323,8 +273,4 @@ const styles = StyleSheet.create({
   drawing: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   row: { flexDirection: 'row', gap: 8 },
   cell: { flex: 1 },
-  item: { flex: 1, maxWidth: 110, gap: 4, alignItems: 'center', padding: 6, borderRadius: 16, borderWidth: 2 },
-  empty: { width: '100%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
-  remove: { position: 'absolute', top: 2, right: 2, width: 24, height: 24, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  choice: { width: 104, padding: 4, borderRadius: 18, borderWidth: 3 },
 });

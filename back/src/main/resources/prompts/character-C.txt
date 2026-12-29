@@ -3,19 +3,17 @@
 # - "Image 1 is the character. Image 2 shows the top. ..." 는 코드가 앞에 자동으로 붙이므로 쓰지 않습니다.
 # - 고친 뒤에는 백엔드를 재시작하세요. 내용이 바뀌면 착용 이미지를 자동으로 새로 만듭니다.
 
-
-Dress the adult character of Image 1 in these exact garments.
-# 1순위: 체형 유지하되 가슴 볼륨을 훨씬 확실하게 키움
-HIGHEST PRIORITY, above every other instruction: keep the overall proportions of Image 1
-(shoulders, slim waist, hips, arms, legs, height), EXCEPT make the chest/bust significantly larger,
-much fuller, and prominently curvy.
-# 2순위: 옷 입히기 및 핏(니트/아우터 구분 + 굴곡 강조)
-Second priority: take from each garment image only the named piece; ignore any other clothing, shoes,
-person or text in it.
-For knitwear, sweaters, cardigans, and fitted tops, make them tightly cling and stretch smoothly
-across the body, strongly emphasizing the much larger bust volume, deep curve, and narrow waist underneath.
-For outerwear, jackets, and coats, contour them closely over the prominent, voluminous chest
-and tapered waist so the dramatic upper-body silhouette stays unmistakably visible, never boxy or flat.
-Keep the face, hairstyle, expression, skin tone, pose, camera framing and plain pink studio background.
-Preserve each garment's color, fabric texture, pattern, length and key design details.
-Full body from head to feet. No text, no watermark.
+이미지 1의 성인 캐릭터에게 제공된 의상을 정확하게 입혀주세요.
+1순위: 기존 체형 유지 및 가슴 볼륨 확대
+다른 신체 비율은 이미지 1과 동일하게 유지하세요. 전체적인 키와 체형을 그대로 보존하되, 다리는 더 얇게, 가슴 볼륨은 기존보다 훨씬 크고 풍만하며 확실한 곡선이 드러나도록 확대하세요.
+2순위: 의상 착용 및 핏 표현
+각 의상 이미지에서는 지정된 의상만 가져오세요. 의상 이미지에 포함된 다른 옷, 신발, 인물, 글자 등은 무시하세요.
+니트, 스웨터, 카디건 및 몸에 밀착되는 상의는 신체 곡선을 따라 자연스럽고 타이트하게 밀착되도록 표현하세요. 확대된 가슴의 풍만한 볼륨과 깊은 곡선, 잘록한 허리 라인이 옷 위로 뚜렷하게 드러나도록 하세요.
+재킷, 코트 등 아우터는 풍만한 가슴과 잘록한 허리 라인을 따라 자연스럽게 밀착되도록 표현하세요. 상체 실루엣이 극적으로 드러나야 하며, 옷이 박시하거나 평평하게 보이지 않도록 하세요.
+공통 유지 조건
+이미지 1의 얼굴, 헤어스타일, 표정, 피부색을 그대로 유지하세요.
+원래의 자세와 카메라 구도를 유지하세요.
+이미지 1의 자연스러운 야외 배경을 그대로 유지하세요.
+각 의상의 색상, 원단 질감, 패턴, 길이 및 주요 디자인 특징을 정확하게 보존하세요.
+머리부터 발끝까지 보이는 전신 이미지로 완성하세요.
+이미지에 글자나 워터마크를 넣지 마세요.

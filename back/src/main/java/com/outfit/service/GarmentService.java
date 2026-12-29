@@ -43,10 +43,16 @@ public class GarmentService {
             regardless of the pose in the photo. Canvas is 600x1060, mirror-symmetric around x=300. \
             Draw only the garment (no body, skin, hands, background, or held objects). Infer hidden parts.
             Keep the garment's real type, colors, pattern, neckline, sleeve or leg length, closure and details.
-            Style: flat cute anime cel shading, dark outline 4px (a darker tone of the fabric color), one darker \
-            shade shape on the sides, a few short fold lines, round line joins.
+            Make it read as a real piece of clothing, not a flat colored shape. Draw its construction: collar \
+            or waistband, ribbed cuffs and hem, seams, plackets, buttons, zippers, pockets, drawstrings, pleats \
+            and belt loops as the photo shows them. Reproduce knit ribs, denim stitching, checks, stripes, \
+            argyle and prints.
+            Style: detailed cute anime cel shading, dark outline 4px (a darker tone of the fabric color), thinner \
+            2px lines for seams and details, layered darker shade and lighter highlight shapes, natural fold \
+            lines at elbows, waist and knees, round line joins. Do not use transform attributes or <use>; \
+            give every shape its own coordinates, and prefer <path> over <line>.
             Output only one <svg viewBox="0 0 600 1060"> element using only <g>, <path>, <circle>, <ellipse>, \
-            <rect>, <line>, <use>. No text, no markdown fences.""";
+            <rect>, <line>. No text, no markdown fences.""";
 
     private static final String TOP_FIT = """
             Collar/neckline centred at x=300, neckline edge y=314-345. Shoulders from (216,340) to (384,340). \

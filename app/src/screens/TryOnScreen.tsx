@@ -1,18 +1,20 @@
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api, resolveImageUrl } from '../api/client';
 import { useAuth } from '../auth';
 import type { Garments } from '../avatarSvg';
-import { characterImage, fits, useCharacter } from '../character';
+import { autoPhoto, characterImage, fits, useCharacter } from '../character';
 import CharacterPicker from '../components/CharacterPicker';
 import Avatar from '../components/Avatar';
-import GarmentThumb from '../components/GarmentThumb';
+import OutfitPicker from '../components/OutfitPicker';
 import { Button, Chip } from '../components/ui';
 import type { RootStackParamList } from '../navigation/types';
 import { useTheme } from '../theme';
 import { CATEGORY_LABEL, Category, Clothes } from '../types';
+
+const SLOT_ORDER: Category[] = ['OUTER', 'TOP', 'BOTTOM', 'SHOES'];
 
 type Props = NativeStackScreenProps<RootStackParamList, 'TryOn'>;
 
@@ -23,7 +25,6 @@ export default function TryOnScreen({ navigation }: Props) {
   const { character, setCharacterId } = useCharacter();
   const [items, setItems] = useState<Clothes[]>([]);
   const [loading, setLoading] = useState(true);
-  const [category, setCategory] = useState<Category>('TOP');
   const [worn, setWorn] = useState<Partial<Record<Category, number>>>({}); // 슬롯 → 옷 id
   const [drawing, setDrawing] = useState<number[]>([]); // 지금 그림을 만드는 중인 옷 id
   const [stage, setStage] = useState({ width: 0, height: 0 });
@@ -42,12 +43,11 @@ export default function TryOnScreen({ navigation }: Props) {
     }, [serverUrl, token]),
   );
 
-  /** 누르면 입고, 입은 옷을 다시 누르면 벗는다. 그림이 없는 옷은 이때 한 번만 그린다. */
-  const toggle = async (c: Clothes) => {
+  /** 고른 옷을 입힌다. 그림이 없는 옷은 이때 한 번만 그린다. */
+  const pick = async (c: Clothes) => {
     const slot = c.category!;
-    const off = worn[slot] === c.id;
-    setWorn((w) => ({ ...w, [slot]: off ? undefined : c.id }));
-    if (off || c.garmentSvg || drawing.includes(c.id)) return;
+    setWorn((w) => ({ ...w, [slot]: c.id }));
+    if (c.garmentSvg || drawing.includes(c.id)) return;
     setDrawing((ids) => [...ids, c.id]);
     try {
       const { garmentSvg } = await api.drawGarment(serverUrl, token!, c.id);
@@ -66,12 +66,38 @@ export default function TryOnScreen({ navigation }: Props) {
     if (svg) garments[slot as Category] = svg;
   }
 
-  const shown = items.filter((c) => c.category === category && fits(c.target, character));
+  // 실사 착용 이미지. "캐릭터:옷id들" → 결과. 빈 객체는 저장해 둔 것이 없다는 뜻
+  const [photos, setPhotos] = useState<Record<string, { url?: string; error?: string; loading?: boolean }>>({});
+  const ids = SLOT_ORDER.flatMap((slot) =>
+    items.some((c) => c.id === worn[slot] && fits(c.target, character)) ? [worn[slot]!] : [],
+  );
+  const photoKey = autoPhoto(character) && ids.length > 0 ? `${character}:${ids.join(',')}` : undefined;
+  const photo = photoKey ? photos[photoKey] : undefined;
+
+  /** cachedOnly 면 저장해 둔 이미지만 찾고, 아니면 새로 만든다(비용 발생). */
+  const loadPhoto = (key: string, cachedOnly: boolean) => {
+    if (!cachedOnly) setPhotos((p) => ({ ...p, [key]: { loading: true } }));
+    api
+      .customImage(serverUrl, token!, ids, character, cachedOnly)
+      .then(({ imageUrl }) => setPhotos((p) => ({ ...p, [key]: imageUrl ? { url: imageUrl } : {} })))
+      .catch((e: Error) => setPhotos((p) => ({ ...p, [key]: { error: e.message } })));
+  };
+
+  // 만들어 둔 조합이면 버튼 없이 바로 보여 준다
+  useEffect(() => {
+    if (photoKey && !photos[photoKey]) loadPhoto(photoKey, true);
+  }, [photoKey]);
+
+  const wearable = items.filter((c) => fits(c.target, character));
+  const wornClothes: Partial<Record<Category, Clothes>> = {};
+  for (const c of wearable) if (worn[c.category!] === c.id) wornClothes[c.category!] = c;
+  // 신발은 내 옷장에 있을 때만 칸을 만든다
+  const slots = SLOT_ORDER.filter((slot) => slot !== 'SHOES' || wearable.some((c) => c.category === slot));
   // 캐릭터(600x1000)가 무대 안에 다 들어오는 폭
   const width = Math.min(stage.width, (stage.height * 600) / 1000);
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.bg }]}>
+    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.container}>
       <View style={styles.chips}>
         <CharacterPicker character={character} onChange={setCharacterId} />
         <View style={{ flex: 1 }} />
@@ -79,7 +105,9 @@ export default function TryOnScreen({ navigation }: Props) {
       </View>
 
       <View style={[styles.stage, { backgroundColor: colors.soft }]} onLayout={(e) => setStage(e.nativeEvent.layout)}>
-        {Object.keys(garments).length === 0 ? (
+        {photo?.url ? (
+          <Image source={{ uri: resolveImageUrl(serverUrl, photo.url) }} style={styles.base} resizeMode="contain" />
+        ) : Object.keys(garments).length === 0 ? (
           // 입은 옷이 없으면 첫 화면과 같은 기본 캐릭터 그림
           <Image source={{ uri: characterImage(serverUrl, character) }} style={styles.base} resizeMode="contain" />
         ) : (
@@ -93,47 +121,38 @@ export default function TryOnScreen({ navigation }: Props) {
         )}
       </View>
 
-      <View style={styles.chips}>
-        {(Object.keys(CATEGORY_LABEL) as Category[]).map((c) => (
-          <Chip key={c} label={CATEGORY_LABEL[c]} selected={category === c} onPress={() => setCategory(c)} />
-        ))}
-      </View>
+      {photo?.error && <Text style={{ color: colors.subText, fontSize: 12 }}>{photo.error}</Text>}
+      {photoKey && !photo?.url && (
+        <Button
+          title={photo?.loading ? '실제처럼 입혀 보는 중이에요 (약 20초)' : '실사로 보기'}
+          disabled={photo?.loading}
+          onPress={() => loadPhoto(photoKey, false)}
+        />
+      )}
 
       {loading ? (
-        <ActivityIndicator color={colors.text} style={styles.list} />
-      ) : shown.length === 0 ? (
-        <View style={styles.list}>
-          <Text style={{ color: colors.subText, textAlign: 'center' }}>
-            이 캐릭터가 입을 수 있는 {CATEGORY_LABEL[category]} 옷이 없어요.
-          </Text>
-          <Button title="옷 등록" secondary onPress={() => navigation.navigate('ClothesAdd')} />
-        </View>
+        <ActivityIndicator color={colors.text} />
+      ) : items.length === 0 ? (
+        <Button title="옷 등록" secondary onPress={() => navigation.navigate('ClothesAdd')} />
       ) : (
-        <ScrollView horizontal style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
-          {shown.map((c) => (
-            <Pressable
-              key={c.id}
-              onPress={() => toggle(c)}
-              style={[
-                styles.cell,
-                { backgroundColor: colors.surface, borderColor: worn[category] === c.id ? colors.primary : 'transparent' },
-              ]}
-            >
-              <GarmentThumb svg={c.garmentSvg} category={c.category} photo={resolveImageUrl(serverUrl, c.cutoutUrl ?? c.imageUrl)} />
-            </Pressable>
-          ))}
-        </ScrollView>
+        <OutfitPicker
+          key={character}
+          slots={slots}
+          worn={wornClothes}
+          closet={wearable}
+          svgOf={(c) => c.garmentSvg}
+          onPick={pick}
+          onRemove={(slot) => setWorn((w) => ({ ...w, [slot]: undefined }))}
+        />
       )}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16, gap: 10 },
+  container: { padding: 16, gap: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  stage: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 24, overflow: 'hidden' },
+  stage: { width: '100%', aspectRatio: 3 / 4, alignItems: 'center', justifyContent: 'center', borderRadius: 24, overflow: 'hidden' },
   base: { width: '100%', height: '100%' },
   busy: { position: 'absolute', bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  list: { minHeight: 110, justifyContent: 'center', gap: 8 },
-  cell: { width: 104, padding: 4, borderRadius: 18, borderWidth: 3 },
 });
