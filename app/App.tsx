@@ -8,6 +8,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { AuthProvider, useAuth } from './src/auth';
 import type { RootStackParamList } from './src/navigation/types';
 import HomeScreen from './src/screens/HomeScreen';
+import FavoriteScreen from './src/screens/FavoriteScreen';
 import TryOnScreen from './src/screens/TryOnScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import ClosetScreen from './src/screens/ClosetScreen';
@@ -77,6 +78,7 @@ function Root() {
             <>
               <Stack.Screen name="Home" component={HomeScreen} options={{ title: 'OutFit' }} />
               <Stack.Screen name="TryOn" component={TryOnScreen} options={{ title: '입혀보기' }} />
+              <Stack.Screen name="Favorite" component={FavoriteScreen} options={{ title: '선호 코디 추천' }} />
               <Stack.Screen name="SavedOutfits" component={SavedOutfitsScreen} options={{ title: '코디 보관함' }} />
               <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: '설정' }} />
               <Stack.Screen name="Closet" component={ClosetScreen} options={{ title: '옷장' }} />

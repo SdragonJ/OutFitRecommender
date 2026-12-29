@@ -51,6 +51,10 @@ public class GarmentService {
             2px lines for seams and details, layered darker shade and lighter highlight shapes, natural fold \
             lines at elbows, waist and knees, round line joins. Do not use transform attributes or <use>; \
             give every shape its own coordinates, and prefer <path> over <line>.
+            Draw exactly the target garment named in the request, in its own color. Other garments in the photo \
+            may cover it or surround it: never take their color, pattern, collar or buttons. Where the target is \
+            hidden and you cannot tell what it looks like, keep it plain and basic (solid color, simple round \
+            neck, no decoration).
             Output only one <svg viewBox="0 0 600 1060"> element using only <g>, <path>, <circle>, <ellipse>, \
             <rect>, <line>. No text, no markdown fences.""";
 
@@ -73,6 +77,11 @@ public class GarmentService {
             Category.SHOES, """
                     Draw only the pair of shoes, front view, toes pointing slightly outward. Left shoe inside \
                     x=208-290, y=902-958; right shoe is its mirror image.""");
+
+    private static final String DRESS_FIT = """
+            Draw only the one-piece dress, from the neckline down to its hem (y=700-850). The skirt part must \
+            stay between x=214 and x=386. If the dress is sleeveless or short-sleeved, draw it that way.
+            """ + TOP_FIT.replace("hem y=560-585", "waist y=540");
 
     private final ClothesRepository clothesRepo;
     private final StorageService storage;
@@ -124,7 +133,7 @@ public class GarmentService {
             byte[] input = photo;
             usage.consume(userId); // 사진 분석과 같은 하루 한도를 쓴다
             try {
-                c.setGarmentSvg(draw(input, category));
+                c.setGarmentSvg(draw(input, category, c));
             } catch (RuntimeException e) {
                 usage.refund(userId);
                 log.warn("옷 그림 생성 실패 clothes={}: {}", clothesId, e.toString());
@@ -134,7 +143,14 @@ public class GarmentService {
         }
     }
 
-    private String draw(byte[] photo, Category category) {
+    private static String request(Category category, Clothes c) {
+        boolean dress = category == Category.TOP && OutfitScorer.isDress(c);
+        return "Target garment: " + (c.getSubType() == null ? category.name() : c.getSubType())
+                + (c.getColor() == null ? "" : ", color " + c.getColor()) + ".\n"
+                + (dress ? DRESS_FIT : FIT.get(category));
+    }
+
+    private String draw(byte[] photo, Category category, Clothes c) {
         MessageCreateParams params = MessageCreateParams.builder()
                 .model(props.getVision().getGarmentModel())
                 .maxTokens(16000L)
@@ -150,7 +166,7 @@ public class GarmentService {
                                         .data(Base64.getEncoder().encodeToString(photo))
                                         .build())
                                 .build()),
-                        ContentBlockParam.ofText(TextBlockParam.builder().text(FIT.get(category)).build())))
+                        ContentBlockParam.ofText(TextBlockParam.builder().text(request(category, c)).build())))
                 .build();
         Message response = client().messages().create(params);
         if (!response.stopReason().equals(Optional.of(StopReason.END_TURN))) {

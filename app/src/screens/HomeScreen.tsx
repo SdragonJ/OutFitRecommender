@@ -12,7 +12,7 @@ import { useTheme } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
-/** 첫 화면: 가장 최근에 입혀 본 모습(없으면 기본 캐릭터)을 크게 보여 주고, 아래에 추천·등록·옷장. */
+/** 첫 화면: 가장 최근에 입혀 본 모습(없으면 기본 캐릭터)을 크게 보여 주고, 아래에 추천·선호 추천·입혀보기·옷장. */
 export default function HomeScreen({ navigation }: Props) {
   const { colors } = useTheme();
   const { serverUrl, token } = useAuth();
@@ -53,15 +53,15 @@ export default function HomeScreen({ navigation }: Props) {
             <Button title="오늘의 코디 추천" onPress={() => navigation.navigate('RecommendChat')} />
           </View>
           <View style={styles.cell}>
-            <Button title="입혀보기" secondary onPress={() => navigation.navigate('TryOn')} />
+            <Button title="선호 코디 추천" onPress={() => navigation.navigate('Favorite')} />
           </View>
         </View>
         <View style={styles.buttons}>
           <View style={styles.cell}>
-            <Button title="옷 등록" secondary onPress={() => navigation.navigate('ClothesAdd')} />
+            <Button title="입혀보기" secondary onPress={() => navigation.navigate('TryOn')} />
           </View>
           <View style={styles.cell}>
-            <Button title="내 옷장" secondary onPress={() => navigation.navigate('Closet')} />
+            <Button title="내 옷장(옷 등록)" secondary onPress={() => navigation.navigate('Closet')} />
           </View>
         </View>
         <Button title="코디 보관함" secondary onPress={() => navigation.navigate('SavedOutfits')} />

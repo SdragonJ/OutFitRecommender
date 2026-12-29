@@ -47,6 +47,9 @@ const summary = (d: Draft) =>
  * 원본 사진에 옷 위치를 빨간 네모로 표시하고 분석 결과를 보여 줌 → 사용자가 확인/수정 → 저장.
  * 상의+하의가 같이 찍힌 사진은 사진 1장에 표시 2개로 나온다. 필요 없는 카드는 "이 옷 빼기" 로 지운다.
  */
+/** 사진 한 장 분석에 걸리는 대략의 시간 (2026.12.29 로그: 보통 3~5초, 옷이 많으면 8초) */
+const SECONDS_PER_PHOTO = 5;
+
 export default function ClothesAddScreen({ navigation }: Props) {
   const { colors } = useTheme();
   const { serverUrl, token } = useAuth();
@@ -100,7 +103,9 @@ export default function ClothesAddScreen({ navigation }: Props) {
     const errors: string[] = [];
     setBusy(true);
     for (const [n, asset] of assets.entries()) {
-      setProgress(assets.length > 1 ? `${n + 1}/${assets.length}` : '');
+      const left = (assets.length - n) * SECONDS_PER_PHOTO;
+      const time = left < 60 ? `${left}초` : `${Math.ceil(left / 60)}분`;
+      setProgress(`${assets.length > 1 ? `${n + 1}/${assets.length} · ` : ''}약 ${time} 남았어요`);
       try {
         const list = await api.uploadClothes(serverUrl, token!, {
           uri: asset.uri,

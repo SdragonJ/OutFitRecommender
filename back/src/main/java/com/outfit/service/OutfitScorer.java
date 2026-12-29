@@ -6,6 +6,7 @@ import com.outfit.domain.Pattern;
 import com.outfit.dto.RecommendationDtos;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
@@ -72,15 +73,18 @@ final class OutfitScorer {
 
         List<Scored> all = new ArrayList<>();
         for (Clothes top : tops) {
-            for (Clothes bottom : bottoms) {
-                if (ctx.shown().contains(pairKey(top.getId(), bottom.getId()))) {
+            // 원피스는 하의 없이 한 벌로 코디가 된다
+            for (Clothes bottom : isDress(top) ? Collections.<Clothes>singletonList(null) : bottoms) {
+                if (ctx.shown().contains(pairKey(top.getId(), bottom == null ? null : bottom.getId()))) {
                     continue;
                 }
                 for (Clothes outer : outerChoices) {
                     for (Clothes shoe : shoeChoices) {
                         Map<Category, Clothes> items = new EnumMap<>(Category.class);
                         items.put(Category.TOP, top);
-                        items.put(Category.BOTTOM, bottom);
+                        if (bottom != null) {
+                            items.put(Category.BOTTOM, bottom);
+                        }
                         if (outer != null) {
                             items.put(Category.OUTER, outer);
                         }
@@ -122,7 +126,8 @@ final class OutfitScorer {
         Clothes top = items.get(Category.TOP);
         Clothes bottom = items.get(Category.BOTTOM);
 
-        int color = isJeans(bottom)
+        int color = bottom == null ? ScoringRules.COLOR_DEFAULT
+                : isJeans(bottom)
                 ? (isDenimColor(top) ? ScoringRules.DENIM_ON_DENIM : ScoringRules.COLOR_DEFAULT)
                 : ScoringRules.color(top.getColor(), bottom.getColor());
         double score = color * ScoringRules.COLOR_WEIGHT;
@@ -140,7 +145,7 @@ final class OutfitScorer {
                 score -= ScoringRules.WARMTH_GAP_PENALTY * warmthGap(outer, band.outerMin(), band.outerMax());
             }
         }
-        if (ctx.rain() && bottom.getColor() != null && ScoringRules.BRIGHT_BOTTOMS.contains(bottom.getColor())) {
+        if (ctx.rain() && bottom != null && bottom.getColor() != null && ScoringRules.BRIGHT_BOTTOMS.contains(bottom.getColor())) {
             score -= ScoringRules.RAIN_BRIGHT_BOTTOM_PENALTY;
         }
         long patterned = items.values().stream()
@@ -152,9 +157,9 @@ final class OutfitScorer {
         } else if (!"ANY".equals(prefs.pattern()) && patterned >= 2) {
             score -= ScoringRules.PATTERN_PENALTY;
         }
-        if (isJeans(bottom) && "MORE".equals(prefs.jeans())) {
+        if (bottom != null && isJeans(bottom) && "MORE".equals(prefs.jeans())) {
             score += ScoringRules.JEANS_PREFERENCE;
-        } else if (isJeans(bottom) && "LESS".equals(prefs.jeans())) {
+        } else if (bottom != null && isJeans(bottom) && "LESS".equals(prefs.jeans())) {
             score -= ScoringRules.JEANS_PREFERENCE;
         }
         if (prefs.colors() != null) {
@@ -185,6 +190,10 @@ final class OutfitScorer {
             return 0;
         }
         return w < min ? min - w : Math.max(0, w - max);
+    }
+
+    static boolean isDress(Clothes c) {
+        return c.getSubType() != null && c.getSubType().contains("원피스");
     }
 
     static boolean isJeans(Clothes c) {

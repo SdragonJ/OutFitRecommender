@@ -46,7 +46,7 @@ export default function SavedOutfitsScreen() {
         <ActivityIndicator color={colors.text} />
       ) : list.items.length === 0 ? (
         <Text style={{ color: colors.subText, textAlign: 'center' }}>
-          {list.error ?? '아직 저장된 코디가 없어요. 추천 결과에서 ‘실사로 보기’를 누르면 여기에 모여요.'}
+          {list.error ?? '아직 저장된 코디가 없어요. 추천 결과에서 ‘입혀보기’를 누르면 여기에 모여요.'}
         </Text>
       ) : (
         <View style={styles.grid}>

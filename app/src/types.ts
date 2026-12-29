@@ -63,6 +63,9 @@ export type Target = 'MALE' | 'FEMALE' | 'UNISEX';
 
 export const TARGET_LABEL: Record<Target, string> = { FEMALE: '여성', MALE: '남성', UNISEX: '공용' };
 
+/** 원피스는 상의 칸에 넣지만 하의와 같이 입지 않는다. */
+export const isDress = (c: { subType?: string | null } | null | undefined) => !!c?.subType?.includes('원피스');
+
 export interface Clothes {
   target?: Target;
   id: number;

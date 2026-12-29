@@ -46,8 +46,8 @@ async function request<T>(
     }
     throw new ApiError(res.status, msg);
   }
-  if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  const text = res.status === 204 ? '' : await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 export const api = {
@@ -135,6 +135,16 @@ export const api = {
       `/api/recommendations/image?clothesIds=${clothesIds.join(',')}&character=${character}&cachedOnly=${cachedOnly}`,
       { method: 'POST', token },
     ),
+
+  /** 좋아요한 조합(옷 id 목록) */
+  likes: (serverUrl: string, token: string, character: string) =>
+    request<number[][]>(serverUrl, `/api/likes?character=${character}`, { token }),
+
+  setLike: (serverUrl: string, token: string, clothesIds: number[], character: string, liked: boolean) =>
+    request<void>(serverUrl, `/api/likes?clothesIds=${clothesIds.join(',')}&character=${character}&liked=${liked}`, {
+      method: 'PUT',
+      token,
+    }),
 
   /** 코디 보관함: 만들어 둔 착용 이미지 */
   savedOutfits: (serverUrl: string, token: string, character: string) =>

@@ -1,24 +1,23 @@
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api, resolveImageUrl } from '../api/client';
 import { useAuth } from '../auth';
-import type { Garments } from '../avatarSvg';
-import { autoPhoto, characterImage, fits, useCharacter } from '../character';
+import { characterImage, fits, useCharacter } from '../character';
 import CharacterPicker from '../components/CharacterPicker';
-import Avatar from '../components/Avatar';
+import HeartButton from '../components/HeartButton';
 import OutfitPicker from '../components/OutfitPicker';
 import { Button, Chip } from '../components/ui';
 import type { RootStackParamList } from '../navigation/types';
 import { useTheme } from '../theme';
-import { CATEGORY_LABEL, Category, Clothes } from '../types';
+import { CATEGORY_LABEL, Category, Clothes, isDress } from '../types';
 
 const SLOT_ORDER: Category[] = ['OUTER', 'TOP', 'BOTTOM', 'SHOES'];
 
 type Props = NativeStackScreenProps<RootStackParamList, 'TryOn'>;
 
-/** 입혀보기(D20): 내 옷을 눌러 캐릭터에 바로 입혀 본다. 2D 옷 그림이라 기다림과 추가 비용이 없다. */
+/** 입혀보기(D20): 내 옷을 눌러 캐릭터에 바로 입혀 본다. '입혀보기' 버튼으로 착용 이미지를 만든다. */
 export default function TryOnScreen({ navigation }: Props) {
   const { colors } = useTheme();
   const { serverUrl, token } = useAuth();
@@ -27,7 +26,7 @@ export default function TryOnScreen({ navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [worn, setWorn] = useState<Partial<Record<Category, number>>>({}); // 슬롯 → 옷 id
   const [drawing, setDrawing] = useState<number[]>([]); // 지금 그림을 만드는 중인 옷 id
-  const [stage, setStage] = useState({ width: 0, height: 0 });
+  const scroll = useRef<React.ElementRef<typeof ScrollView>>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -46,7 +45,13 @@ export default function TryOnScreen({ navigation }: Props) {
   /** 고른 옷을 입힌다. 그림이 없는 옷은 이때 한 번만 그린다. */
   const pick = async (c: Clothes) => {
     const slot = c.category!;
-    setWorn((w) => ({ ...w, [slot]: c.id }));
+    setWorn((w) => {
+      const next = { ...w, [slot]: c.id };
+      // 원피스와 하의는 같이 입지 않는다
+      if (slot === 'TOP' && isDress(c)) next.BOTTOM = undefined;
+      if (slot === 'BOTTOM' && isDress(items.find((x) => x.id === w.TOP))) next.TOP = undefined;
+      return next;
+    });
     if (c.garmentSvg || drawing.includes(c.id)) return;
     setDrawing((ids) => [...ids, c.id]);
     try {
@@ -60,18 +65,12 @@ export default function TryOnScreen({ navigation }: Props) {
     }
   };
 
-  const garments: Garments = {};
-  for (const [slot, id] of Object.entries(worn)) {
-    const svg = items.find((c) => c.id === id && fits(c.target, character))?.garmentSvg;
-    if (svg) garments[slot as Category] = svg;
-  }
-
   // 실사 착용 이미지. "캐릭터:옷id들" → 결과. 빈 객체는 저장해 둔 것이 없다는 뜻
   const [photos, setPhotos] = useState<Record<string, { url?: string; error?: string; loading?: boolean }>>({});
   const ids = SLOT_ORDER.flatMap((slot) =>
     items.some((c) => c.id === worn[slot] && fits(c.target, character)) ? [worn[slot]!] : [],
   );
-  const photoKey = autoPhoto(character) && ids.length > 0 ? `${character}:${ids.join(',')}` : undefined;
+  const photoKey = ids.length > 0 ? `${character}:${ids.join(',')}` : undefined;
   const photo = photoKey ? photos[photoKey] : undefined;
 
   /** cachedOnly 면 저장해 둔 이미지만 찾고, 아니면 새로 만든다(비용 발생). */
@@ -93,26 +92,23 @@ export default function TryOnScreen({ navigation }: Props) {
   for (const c of wearable) if (worn[c.category!] === c.id) wornClothes[c.category!] = c;
   // 신발은 내 옷장에 있을 때만 칸을 만든다
   const slots = SLOT_ORDER.filter((slot) => slot !== 'SHOES' || wearable.some((c) => c.category === slot));
-  // 캐릭터(600x1000)가 무대 안에 다 들어오는 폭
-  const width = Math.min(stage.width, (stage.height * 600) / 1000);
 
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.container}>
+    <ScrollView ref={scroll} style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.container}>
       <View style={styles.chips}>
         <CharacterPicker character={character} onChange={setCharacterId} />
         <View style={{ flex: 1 }} />
         <Chip label="처음 모습" onPress={() => setWorn({})} />
       </View>
 
-      <View style={[styles.stage, { backgroundColor: colors.soft }]} onLayout={(e) => setStage(e.nativeEvent.layout)}>
-        {photo?.url ? (
-          <Image source={{ uri: resolveImageUrl(serverUrl, photo.url) }} style={styles.base} resizeMode="contain" />
-        ) : Object.keys(garments).length === 0 ? (
-          // 입은 옷이 없으면 첫 화면과 같은 기본 캐릭터 그림
-          <Image source={{ uri: characterImage(serverUrl, character) }} style={styles.base} resizeMode="contain" />
-        ) : (
-          width > 0 && <Avatar character={character} width={width} garments={garments} />
-        )}
+      <View style={[styles.stage, { backgroundColor: colors.soft }]}>
+        {/* 만들어 둔 착용 이미지가 없으면 첫 화면과 같은 기본 캐릭터 그림 */}
+        <Image
+          source={{ uri: photo?.url ? resolveImageUrl(serverUrl, photo.url) : characterImage(serverUrl, character) }}
+          style={styles.base}
+          resizeMode="contain"
+        />
+        {photo?.url && <HeartButton clothesIds={ids} character={character} />}
         {drawing.length > 0 && (
           <View style={styles.busy}>
             <ActivityIndicator color="#4a3238" size="small" />
@@ -124,7 +120,7 @@ export default function TryOnScreen({ navigation }: Props) {
       {photo?.error && <Text style={{ color: colors.subText, fontSize: 12 }}>{photo.error}</Text>}
       {photoKey && !photo?.url && (
         <Button
-          title={photo?.loading ? '실제처럼 입혀 보는 중이에요 (약 20초)' : '실사로 보기'}
+          title={photo?.loading ? '실제처럼 입혀 보는 중이에요 (약 20초)' : '입혀보기'}
           disabled={photo?.loading}
           onPress={() => loadPhoto(photoKey, false)}
         />
@@ -142,6 +138,7 @@ export default function TryOnScreen({ navigation }: Props) {
           closet={wearable}
           svgOf={(c) => c.garmentSvg}
           onPick={pick}
+          onOpen={() => scroll.current?.scrollToEnd({ animated: true })}
           onRemove={(slot) => setWorn((w) => ({ ...w, [slot]: undefined }))}
         />
       )}

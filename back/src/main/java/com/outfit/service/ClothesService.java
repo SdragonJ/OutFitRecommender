@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 @Service
@@ -67,6 +68,11 @@ public class ClothesService {
         }
         BufferedImage fitted = images.fit(images.read(raw), props.getVision().getMaxImageEdge());
         byte[] jpeg = images.toJpeg(fitted);
+
+        // 이미 등록한 사진이면 분석하지 않고 버린다 (비용이 들지 않고 옷이 두 벌이 되지 않게).
+        if (alreadyRegistered(userId, jpeg)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 등록한 사진이라 저장하지 않고 버렸어요.");
+        }
 
         VisionService.Analysis analysis = vision.analyze(
                 userId, jpeg, fitted.getWidth(), fitted.getHeight(), image.getOriginalFilename());
@@ -120,6 +126,20 @@ public class ClothesService {
             log.warn("옷 등록 실패, 저장한 파일 정리: {}", e.toString());
             throw e;
         }
+    }
+
+    /** 내 옷이 쓰고 있는 사진 중에 똑같은 것이 있는지. 저장할 때와 같은 방식으로 바꾼 JPEG 끼리 비교한다. */
+    private boolean alreadyRegistered(Long userId, byte[] jpeg) {
+        return clothesRepo.findByUserIdOrderByCreatedAtDesc(userId).stream()
+                .map(Clothes::getImageUrl)
+                .distinct()
+                .anyMatch(url -> {
+                    try {
+                        return Arrays.equals(storage.load(url), jpeg);
+                    } catch (RuntimeException e) {
+                        return false; // 파일이 없는 옛 기록은 건너뛴다
+                    }
+                });
     }
 
     @Transactional(readOnly = true)

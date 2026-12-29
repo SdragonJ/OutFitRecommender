@@ -43,9 +43,6 @@ export function useCharacter(): { character: CharacterId; setCharacterId: (id: C
   return { character: id, setCharacterId };
 }
 
-/** 실사 착용 이미지를 자동으로 만들고, 입혀보기에 '실사로 보기'를 두는 캐릭터 */
-export const autoPhoto = (id: CharacterId) => id === 'B' || id === 'D';
-
 /** 고른 캐릭터의 성별 */
 export const genderOf = (id: CharacterId): Gender => CHARACTERS.find((c) => c.id === id)!.gender;
 

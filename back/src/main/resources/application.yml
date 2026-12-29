@@ -51,7 +51,7 @@ outfit:
     api-key: ${VISION_API_KEY:}   # claude 일 때 Anthropic API 키. 비우면 ANTHROPIC_API_KEY 환경 인증 사용
     model: claude-haiku-5-5       # 옷 사진 분석용 가벼운 모델 (D3)
     garment-model: claude-sonnet-5-6  # 캐릭터에 입힐 옷 그림 생성 모델 (D15, 벌당 약 $0.01)
-    daily-limit-per-user: 100     # 사용자 1명이 하루에 분석할 수 있는 사진 수 (넘으면 429)
+    daily-limit-per-user: 200     # 사용자 1명이 하루에 분석할 수 있는 사진 수 (넘으면 429)
     daily-limit-total: 200        # 서버 전체 하루 한도 (비용 안전장치, 넘으면 429)
     max-image-edge: 1024          # AI 에 보내기 전 사진 긴 변 최대 px (비용 절감)
   cutout:                       # 옷 배경 제거 (로컬 ONNX 모델, D13)

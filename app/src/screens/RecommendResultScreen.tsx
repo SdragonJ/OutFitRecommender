@@ -3,14 +3,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api, resolveImageUrl } from '../api/client';
 import { useAuth } from '../auth';
-import { autoPhoto, characterImage, fits, useCharacter } from '../character';
+import { characterImage, fits, useCharacter } from '../character';
 import CharacterPicker from '../components/CharacterPicker';
 import type { Garments } from '../avatarSvg';
+import HeartButton from '../components/HeartButton';
 import OutfitPicker from '../components/OutfitPicker';
 import { Button, Chip } from '../components/ui';
 import type { RootStackParamList } from '../navigation/types';
 import { useTheme } from '../theme';
-import { CATEGORY_LABEL, Category, Clothes, RecommendationResponse } from '../types';
+import { CATEGORY_LABEL, Category, Clothes, RecommendationResponse, isDress } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RecommendResult'>;
 
@@ -102,11 +103,11 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
   };
 
   // 저장해 둔 이미지가 있으면 버튼 없이 바로 보여준다.
-  // 남자 캐릭터의 추천 그대로인 코디는 저장분이 없으면 바로 만든다(서버가 저장해 둔 것은 다시 만들지 않는다).
+  // 추천 그대로인 코디는 저장분이 없으면 바로 만든다(서버가 저장해 둔 것은 다시 만들지 않는다).
   useEffect(() => {
     if (!photoKey || requested.current.has(photoKey)) return;
     requested.current.add(photoKey);
-    loadPhoto(photoKey, edited || !autoPhoto(character));
+    loadPhoto(photoKey, edited);
   }, [photoKey]);
 
   const change = (no: number, slot: Category, id: number | null) =>
@@ -115,6 +116,9 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
   /** 목록에서 고른 옷을 입힌다. 그림이 없는 옷은 이때 한 번만 그린다. */
   const pick = async (no: number, c: Clothes) => {
     change(no, c.category!, c.id);
+    // 원피스와 하의는 같이 입지 않는다
+    if (c.category === 'TOP' && isDress(c)) change(no, 'BOTTOM', null);
+    if (c.category === 'BOTTOM' && isDress(closet.find((x) => x.id === current.TOP))) change(no, 'TOP', null);
     if (c.garmentSvg || drawn[c.id]) return;
     setFailed(({ [c.id]: _, ...rest }) => rest);
     try {
@@ -205,7 +209,10 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
             </Text>
           </>
         ) : photo?.url ? (
-          <Image source={{ uri: resolveImageUrl(serverUrl, photo.url) }} style={styles.photo} resizeMode="contain" />
+          <View style={{ alignSelf: 'stretch' }}>
+            <Image source={{ uri: resolveImageUrl(serverUrl, photo.url) }} style={styles.photo} resizeMode="contain" />
+            <HeartButton clothesIds={ids.split(',').map(Number)} character={character} />
+          </View>
         ) : (
           <>
             {/* 만들기 전·실패·옷을 모두 벗었을 때는 같은 캐릭터의 기본 그림(흰 티 + 흰 반바지) */}
@@ -220,7 +227,7 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
               photoKey &&
               photo && (
                 <View style={styles.make}>
-                  <Button title="실사로 보기" onPress={() => loadPhoto(photoKey, false)} />
+                  <Button title="입혀보기" onPress={() => loadPhoto(photoKey, false)} />
                 </View>
               )
             )}

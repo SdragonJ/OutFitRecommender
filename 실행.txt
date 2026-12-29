@@ -39,6 +39,7 @@ cd C:\Project\OutFitRecommender\back
        mysql -u root -p < back\db\schema\08_clothes_photo_box.sql
        mysql -u root -p < back\db\schema\09_outfit_image.sql
        mysql -u root -p < back\db\schema\10_clothes_target.sql
+       mysql -u root -p < back\db\schema\11_outfit_like.sql
      (안 하면 백엔드가 'missing column ...' 으로 기동에 실패한다. 새로 만든 DB 는 02 에 이미 포함)
 
 

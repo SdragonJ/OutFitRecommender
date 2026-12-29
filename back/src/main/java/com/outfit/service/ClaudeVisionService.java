@@ -54,6 +54,12 @@ public class ClaudeVisionService implements VisionService {
             Mannequins, drawings and prints on clothes do not count.
             - items: every distinct wearable piece that is clearly visible. If a jacket is worn open over a shirt, \
             list both. Do not guess pieces you cannot see. Ignore accessories, bags, hats and socks.
+              - List an inner layer only if enough of it shows to know its shape (roughly a third of its front or \
+            more). If only a neckline, collar, hem or narrow strip shows under a coat or jacket, leave it out: \
+            never invent the hidden part.
+              - A dress (one-piece), or a top and skirt of the same fabric that read as one garment, is ONE item: \
+            category TOP, subType 원피스, box covering the whole dress.
+              - A cardigan or top with an attached or matching inner camisole is ONE item, not two.
               - category: TOP (shirt, t-shirt, knit, hoodie), BOTTOM (pants, jeans, skirt, shorts), \
             OUTER (jacket, coat, cardigan worn as a layer), or SHOES. A pair of shoes is ONE item: \
             never list the left and right shoe separately; its box covers both shoes.
