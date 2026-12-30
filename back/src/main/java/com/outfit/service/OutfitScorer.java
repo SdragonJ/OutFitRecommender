@@ -27,11 +27,16 @@ final class OutfitScorer {
      */
     record Context(String place, String mood, Integer feelsLike, boolean rain, boolean wideRange,
                    boolean coldMonth, Set<Long> recent, Set<String> shown,
-                   RecommendationDtos.Prefs prefs, Set<String> saved) {
+                   RecommendationDtos.Prefs prefs, Set<String> saved, String style) {
 
         Context(String place, String mood, Integer feelsLike, boolean rain, boolean wideRange,
                 boolean coldMonth, Set<Long> recent, Set<String> shown, RecommendationDtos.Prefs prefs) {
             this(place, mood, feelsLike, rain, wideRange, coldMonth, recent, shown, prefs, Set.of());
+        }
+
+        Context(String place, String mood, Integer feelsLike, boolean rain, boolean wideRange, boolean coldMonth,
+                Set<Long> recent, Set<String> shown, RecommendationDtos.Prefs prefs, Set<String> saved) {
+            this(place, mood, feelsLike, rain, wideRange, coldMonth, recent, shown, prefs, saved, null);
         }
     }
 
@@ -54,7 +59,10 @@ final class OutfitScorer {
         ScoringRules.Band band = ctx.feelsLike() == null ? null : ScoringRules.band(ctx.feelsLike());
         List<Clothes> outerChoices = new ArrayList<>();
         if (band != null) {
-            tops = fitting(tops, band.topMin(), band.topMax());
+            // 느낌을 골랐으면 두께로 미리 거르지 않는다 (점수에서만 감점). 거르면 그 느낌의 옷이 남지 않는다.
+            if (ctx.style() == null) {
+                tops = fitting(tops, band.topMin(), band.topMax());
+            }
             boolean wanted = band.outer() == ScoringRules.Outer.REQUIRED
                     || (band.outer() == ScoringRules.Outer.OPTIONAL && ctx.wideRange());
             if (wanted) {
@@ -167,6 +175,10 @@ final class OutfitScorer {
                     .filter(c -> c.getColor() != null && prefs.colors().contains(c.getColor()))
                     .count();
         }
+        ScoringRules.Style style = ctx.style() == null ? null : ScoringRules.STYLES.get(ctx.style());
+        if (style != null) {
+            score += ScoringRules.STYLE_WEIGHT * items.values().stream().mapToInt(c -> styleScore(c, style)).sum();
+        }
         // 저장해 둔 조합은 우선한다. 방금 본 옷이어도 감점하지 않는다 (감점하면 저장분이 다시 안 나온다).
         if (ctx.saved().contains(comboKey(items.values().stream().map(Clothes::getId).toList()))) {
             score += ScoringRules.SAVED_BONUS;
@@ -176,6 +188,15 @@ final class OutfitScorer {
                     .count();
         }
         return score;
+    }
+
+    /** 원피스는 상의와 하의를 합친 한 벌이라 두 번 센다. */
+    private static int styleScore(Clothes c, ScoringRules.Style style) {
+        String name = c.getSubType() == null ? "" : c.getSubType();
+        int score = style.names().stream().anyMatch(name::contains) ? 2 : 0;
+        score += c.getColor() != null && style.colors().contains(c.getColor()) ? 1 : 0;
+        score -= style.avoid().stream().anyMatch(name::contains) ? 3 : 0;
+        return isDress(c) ? score * 2 : score;
     }
 
     /** 두께가 맞는 옷만. 하나도 없으면 전부 남기고 점수에서 감점한다. 두께를 모르면 맞는 것으로 본다. */

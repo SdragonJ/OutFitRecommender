@@ -2,7 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { usePreventRemove } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api, resolveImageUrl } from '../api/client';
 import { useAuth } from '../auth';
 import ClothesFields, { ClothesValues } from '../components/ClothesFields';
@@ -58,10 +58,46 @@ export default function ClothesAddScreen({ navigation }: Props) {
   const [progress, setProgress] = useState(''); // 여러 장일 때 "2/5"
   const [editing, setEditing] = useState<number>(); // 고치기를 연 옷 id
   const [saved, setSaved] = useState(false);
+  const [making, setMaking] = useState<number[]>([]); // 옷 이미지를 만드는 중인 옷 id
+
+  const setCutout = (id: number, cutoutUrl: string | undefined) =>
+    setDrafts((ds) => ds && ds.map((d) => (d.clothes.id === id ? { ...d, clothes: { ...d.clothes, cutoutUrl } } : d)));
+
+  const makeImage = async (id: number) => {
+    setMaking((ids) => (ids.includes(id) ? ids : [...ids, id]));
+    try {
+      setCutout(id, (await api.makeProduct(serverUrl, token!, id)).cutoutUrl);
+    } catch (e) {
+      Alert.alert('옷 이미지를 만들지 못했어요', (e as Error).message);
+    } finally {
+      setMaking((ids) => ids.filter((x) => x !== id));
+    }
+  };
+
+  /** 고친 종류·색·이름을 먼저 저장해야 다시 만든 이미지에 반영된다. */
+  const remake = async (d: Draft) => {
+    const { clothes, ...values } = d;
+    try {
+      await api.patchClothes(serverUrl, token!, clothes.id, values);
+    } catch (e) {
+      Alert.alert('저장 실패', (e as Error).message);
+      return;
+    }
+    await makeImage(clothes.id);
+  };
+
+  const useOriginal = async (id: number) => {
+    try {
+      await api.removeProduct(serverUrl, token!, id);
+      setCutout(id, undefined);
+    } catch (e) {
+      Alert.alert('되돌리지 못했어요', (e as Error).message);
+    }
+  };
 
   // 분석 중이거나 저장 전에 나가면 "미확정" 옷이 남아, 다시 올릴 때 두 벌이 된다.
   usePreventRemove(!saved && (busy || !!drafts), ({ data }) => {
-    if (busy) {
+    if (busy || making.length > 0) {
       Alert.alert('잠시만요', '사진을 처리하는 중이에요. 끝난 뒤에 나가 주세요.');
       return;
     }
@@ -133,7 +169,14 @@ export default function ClothesAddScreen({ navigation }: Props) {
     }
     setBusy(false);
     setProgress('');
-    if (found.length > 0) setDrafts(found);
+    if (found.length > 0) {
+      setDrafts(found);
+      // 찾은 옷마다 상품 이미지를 한 벌씩 만든다
+      setMaking(found.map((d) => d.clothes.id));
+      void (async () => {
+        for (const d of found) await makeImage(d.clothes.id);
+      })();
+    }
     if (errors.length > 0) Alert.alert(`사진 ${errors.length}장을 등록하지 못했어요`, errors.join('\n'));
   };
 
@@ -176,7 +219,7 @@ export default function ClothesAddScreen({ navigation }: Props) {
       }
       // 옷 그림은 뒤에서 그린다(기다리지 않음). 실패하면 추천 화면에서 다시 시도한다.
       void (async () => {
-        for (const d of drafts) await api.drawGarment(serverUrl, token!, d.clothes.id).catch(() => {});
+        for (const d of drafts) if (!d.clothes.cutoutUrl) await api.drawGarment(serverUrl, token!, d.clothes.id).catch(() => {});
       })();
       setSaved(true);
     } catch (e) {
@@ -186,7 +229,7 @@ export default function ClothesAddScreen({ navigation }: Props) {
     }
   };
 
-  const canSave = !!drafts && drafts.every((d) => !!d.category);
+  const canSave = !!drafts && making.length === 0 && drafts.every((d) => !!d.category);
 
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.container}>
@@ -210,7 +253,7 @@ export default function ClothesAddScreen({ navigation }: Props) {
             옷 {drafts.length}벌을 찾았어요
           </Text>
           <Text style={{ color: colors.subText, marginTop: 4 }}>
-            빨간 표시와 AI 분석 결과를 확인해 주세요. 틀린 것만 "고치기"를 누르면 돼요.
+            만든 옷 이미지와 분석 결과를 확인해 주세요. 옷이 다르면 "다시 만들기", 글이 틀리면 "고치기"를 눌러 주세요.
           </Text>
 
           {[...new Set(drafts.map((d) => d.clothes.imageUrl))].map((photo) => {
@@ -226,7 +269,27 @@ export default function ClothesAddScreen({ navigation }: Props) {
                 {group.map(({ d, i }) => (
                   <View key={d.clothes.id} style={[styles.result, { borderColor: colors.border }]}>
                     <Text style={{ color: '#e5243b', fontWeight: '700', fontSize: 15 }}>{name(d, i)}</Text>
-                    <Text style={{ color: colors.text, marginTop: 4, lineHeight: 20 }}>{summary(d)}</Text>
+                    {making.includes(d.clothes.id) ? (
+                      <View style={styles.making}>
+                        <ActivityIndicator color={colors.text} />
+                        <Text style={{ color: colors.subText, fontSize: 12 }}>옷 이미지를 만드는 중이에요 (약 20초)</Text>
+                      </View>
+                    ) : (
+                      <>
+                        {d.clothes.cutoutUrl && (
+                          <Image
+                            source={{ uri: resolveImageUrl(serverUrl, d.clothes.cutoutUrl) }}
+                            style={[styles.product, { backgroundColor: colors.soft }]}
+                            resizeMode="contain"
+                          />
+                        )}
+                        <View style={styles.actions}>
+                          <Button title={d.clothes.cutoutUrl ? '다시 만들기' : '옷 이미지 만들기'} secondary onPress={() => remake(d)} />
+                          {d.clothes.cutoutUrl && <Button title="원본 사진 쓰기" secondary onPress={() => useOriginal(d.clothes.id)} />}
+                        </View>
+                      </>
+                    )}
+                    <Text style={{ color: colors.text, marginTop: 8, lineHeight: 20 }}>{summary(d)}</Text>
                     {editing === d.clothes.id && <ClothesFields value={d} onChange={(patch) => update(i, patch)} />}
                     <View style={styles.actions}>
                       <Button
@@ -234,7 +297,7 @@ export default function ClothesAddScreen({ navigation }: Props) {
                         secondary
                         onPress={() => setEditing(editing === d.clothes.id ? undefined : d.clothes.id)}
                       />
-                      <Button title="이 옷 빼기" secondary onPress={() => remove(i)} disabled={busy} />
+                      <Button title="이 옷 빼기" secondary onPress={() => remove(i)} disabled={busy || making.includes(d.clothes.id)} />
                     </View>
                   </View>
                 ))}
@@ -255,5 +318,7 @@ const styles = StyleSheet.create({
   container: { padding: 16, paddingBottom: 40 },
   card: { borderWidth: 1.5, borderRadius: 20, padding: 12, marginTop: 16 },
   result: { borderTopWidth: 1.5, marginTop: 12, paddingTop: 12 },
+  making: { alignItems: 'center', gap: 6, paddingVertical: 24 },
+  product: { width: '100%', height: 260, borderRadius: 16, marginTop: 8 },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 12 },
 });

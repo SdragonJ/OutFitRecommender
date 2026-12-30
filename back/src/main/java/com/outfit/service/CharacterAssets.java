@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 
 /**
  * 캐릭터 기본 그림과 착용 지시문 읽기.
@@ -27,6 +28,26 @@ public final class CharacterAssets {
         byte[] image = read(seasonal);
         return image != null ? image : read(base);
     }
+
+    /**
+     * 캐릭터 설정에서 고른 머리의 그림(characters/hair/A_black_bob_wave.jpg). 계절 그림(A_black_bob_wave_winter.jpg)이 있으면 그것을 쓴다.
+     * 머리를 고르지 않았거나 그림이 없으면 {@link #readCharacter(String)}.
+     */
+    public static byte[] readCharacter(String id, String hair) {
+        if (!HAIRS.contains(hair)) {
+            return readCharacter(id);
+        }
+        String name = "characters/hair/" + id + "_" + hair;
+        byte[] image = read(name + "_" + season() + ".jpg");
+        if (image == null) {
+            image = read(name + ".jpg");
+        }
+        return image != null ? image : readCharacter(id);
+    }
+
+    private static final List<String> HAIRS = List.of(
+            "black_long_straight", "black_long_wave", "black_bob_straight", "black_bob_wave",
+            "brown_long_straight", "brown_long_wave", "brown_bob_straight", "brown_bob_wave");
 
     /** 한국 날짜의 월 기준: 3~5 봄, 6~8 여름, 9~11 가을, 12~2 겨울. */
     public static String season() {

@@ -57,9 +57,10 @@ public class RecommendationController {
     public Map<String, String> customImage(@RequestHeader(HttpHeaders.AUTHORIZATION) String auth,
                                            @RequestParam List<Long> clothesIds,
                                            @RequestParam String character,
-                                           @RequestParam(defaultValue = "false") boolean cachedOnly) {
+                                           @RequestParam(defaultValue = "false") boolean cachedOnly,
+                                           @RequestParam(defaultValue = "") String hair) {
         Long userId = authService.resolveUserId(auth);
-        return Map.of("imageUrl", outfitImageService.imageForClothes(userId, clothesIds, character, cachedOnly));
+        return Map.of("imageUrl", outfitImageService.imageForClothes(userId, clothesIds, character, cachedOnly, hair));
     }
 
     /** 코디 보관함. */
@@ -68,6 +69,13 @@ public class RecommendationController {
                                                       @RequestParam String character,
                                                       @RequestParam(defaultValue = "false") boolean today) {
         return outfitImageService.saved(authService.resolveUserId(auth), character, today);
+    }
+
+    /** 코디 보관함에서 선택 삭제. 본문은 지울 이미지 주소 목록. */
+    @PostMapping("/saved/delete")
+    public void deleteSaved(@RequestHeader(HttpHeaders.AUTHORIZATION) String auth,
+                            @RequestBody List<String> imageUrls) {
+        outfitImageService.deleteSaved(authService.resolveUserId(auth), imageUrls);
     }
 
     /** 첫 화면용: 가장 최근 착용 이미지. 아직 없으면 imageUrl 이 빈 문자열. */

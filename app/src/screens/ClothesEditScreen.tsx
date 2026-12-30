@@ -30,6 +30,42 @@ export default function ClothesEditScreen({ navigation, route }: Props) {
     target: clothes.target,
   });
 
+  const [cutout, setCutout] = useState(clothes.cutoutUrl);
+  const [making, setMaking] = useState(false);
+
+  /** 옷 이미지를 새로 만든다. 마음에 들지 않으면 원본 사진으로 되돌릴 수 있다. */
+  const make = () =>
+    Alert.alert('옷 이미지를 만들까요?', '이 옷이 들어간 저장된 착용 이미지는 지워지고 다시 만들어야 해요.', [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '만들기',
+        onPress: async () => {
+          setMaking(true);
+          try {
+            // 바꾼 종류·색·이름이 반영되도록 먼저 저장한다
+            await api.patchClothes(serverUrl, token!, clothes.id, value);
+            setCutout((await api.makeProduct(serverUrl, token!, clothes.id)).cutoutUrl);
+          } catch (e) {
+            Alert.alert('옷 이미지를 만들지 못했어요', (e as Error).message);
+          } finally {
+            setMaking(false);
+          }
+        },
+      },
+    ]);
+
+  const useOriginal = async () => {
+    setMaking(true);
+    try {
+      await api.removeProduct(serverUrl, token!, clothes.id);
+      setCutout(undefined);
+    } catch (e) {
+      Alert.alert('되돌리지 못했어요', (e as Error).message);
+    } finally {
+      setMaking(false);
+    }
+  };
+
   const run = async (title: string, work: () => Promise<unknown>) => {
     setBusy(true);
     try {
@@ -44,7 +80,7 @@ export default function ClothesEditScreen({ navigation, route }: Props) {
   const save = () =>
     run('저장 실패', async () => {
       await api.patchClothes(serverUrl, token!, clothes.id, value);
-      if (value.category !== clothes.category || !clothes.garmentSvg) {
+      if (!cutout && (value.category !== clothes.category || !clothes.garmentSvg)) {
         void api.drawGarment(serverUrl, token!, clothes.id).catch(() => {});
       }
     });
@@ -67,13 +103,23 @@ export default function ClothesEditScreen({ navigation, route }: Props) {
         <GarmentThumb
           svg={clothes.garmentSvg}
           category={clothes.category}
-          photo={resolveImageUrl(serverUrl, clothes.cutoutUrl ?? clothes.imageUrl)}
+          photo={resolveImageUrl(serverUrl, clothes.imageUrl)}
+          cutout={resolveImageUrl(serverUrl, cutout)}
         />
+      </View>
+      <View style={{ marginVertical: 12, gap: 8 }}>
+        <Button
+          title={making ? '만드는 중이에요 (약 20초)' : cutout ? '옷 이미지 다시 만들기' : '옷 이미지 만들기'}
+          secondary
+          onPress={make}
+          disabled={making || busy || !value.category}
+        />
+        {cutout && <Button title="원본 사진 쓰기" secondary onPress={useOriginal} disabled={making || busy} />}
       </View>
       <ClothesFields value={value} onChange={(patch) => setValue((v) => ({ ...v, ...patch }))} />
       <View style={{ marginTop: 24, gap: 8 }}>
-        <Button title="저장" onPress={save} disabled={busy || !value.category} />
-        <Button title="이 옷 삭제" secondary onPress={remove} disabled={busy} />
+        <Button title="저장" onPress={save} disabled={busy || making || !value.category} />
+        <Button title="이 옷 삭제" secondary onPress={remove} disabled={busy || making} />
       </View>
     </ScrollView>
   );

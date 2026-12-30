@@ -80,6 +80,24 @@ final class ScoringRules {
     static final double PATTERN_PENALTY = 1.0;
     static final double RECENT_PENALTY = 0.5;
 
+    // ── 느낌 (코디 만들기): 옷 종류 이름과 색으로 고른다 ──
+    /** 느낌 1점의 무게. 날씨·색 점수보다 앞선다. */
+    static final double STYLE_WEIGHT = 5.0;
+
+    /** 어울리는 이름 +2, 어울리는 색 +1, 피할 이름 -3 */
+    record Style(List<String> names, Set<String> colors, List<String> avoid) {
+    }
+
+    static final Map<String, Style> STYLES = Map.of(
+            "PURE", new Style(List.of("블라우스", "원피스", "플리츠", "치마", "스커트"),
+                    Set.of("WHITE", "CREAM", "BEIGE"), List.of("크롭", "나시", "미니")),
+            "MATURE", new Style(List.of("블라우스", "원피스", "슬랙스", "롱", "코트", "자켓", "재킷"),
+                    Set.of("BLACK", "NAVY", "BROWN", "BEIGE"), List.of("크롭", "나시", "미니", "후드", "멜빵")),
+            "CUTE", new Style(List.of("크롭", "플리츠", "미니", "니트", "퍼", "후드", "멜빵"),
+                    Set.of("WHITE", "CREAM"), List.of("슬랙스", "정장")),
+            "NEAT", new Style(List.of("블라우스", "셔츠", "슬랙스", "자켓", "재킷", "코트"),
+                    Set.of("BLACK", "NAVY", "GREY", "WHITE"), List.of("크롭", "나시", "미니")));
+
     // ── 사용자 선호 (D16) ──
     static final double FAVORITE_COLOR_BONUS = 0.7;
     static final double JEANS_PREFERENCE = 1.0;

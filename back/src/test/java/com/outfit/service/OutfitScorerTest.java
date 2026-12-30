@@ -30,6 +30,19 @@ class OutfitScorerTest {
     }
 
     @Test
+    void styleChoosesDifferentClothes() {
+        Clothes blouse = clothes(1, "CREAM", "블라우스", 2);
+        Clothes crop = clothes(2, "BLACK", "크롭 니트", 1);
+        Clothes skirt = clothes(3, "BLACK", "치마", 2);
+        for (var expected : Map.of("MATURE", blouse, "CUTE", crop).entrySet()) {
+            var sets = OutfitScorer.recommend(List.of(blouse, crop), List.of(skirt), List.of(), List.of(),
+                    new OutfitScorer.Context("약속", "캐주얼", 0, false, false, true, Set.of(), Set.of(), null,
+                            Set.of(), expected.getKey()), 1);
+            assertEquals(expected.getValue(), sets.get(0).get(Category.TOP));
+        }
+    }
+
+    @Test
     void colorTableOrdersSets() {
         Clothes white = clothes(1, "WHITE", "셔츠", 2);
         Clothes cream = clothes(2, "CREAM", "면바지", 3);

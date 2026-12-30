@@ -29,13 +29,18 @@
 | DELETE | `/api/clothes/{id}` | 옷 삭제 (S3 객체도 삭제) |
 | POST | `/api/recommendations` | 상황·분위기로 코디 1~2세트 추천 |
 | GET | `/api/recommendations/{id}` | 지난 추천 결과 조회 |
-| POST | `/api/recommendations/image?clothesIds=&character=&cachedOnly=` | 옷 조합의 착용 이미지 |
+| POST | `/api/recommendations/image?clothesIds=&character=&cachedOnly=&hair=` | 옷 조합의 착용 이미지 |
 | GET | `/api/recommendations/saved?character=` | 코디 보관함 |
+| POST | `/api/recommendations/saved/delete` | 보관함 선택 삭제(본문: 이미지 주소 목록) |
 | GET | `/api/recommendations/home-image?character=` | 최근 착용 이미지 |
 | GET | `/api/likes?character=` | 좋아요한 조합(옷 id 목록). 삭제한 옷이 있는 조합은 제외 |
 | PUT | `/api/likes?clothesIds=&character=&liked=` | 좋아요 저장·취소 |
 | POST | `/api/clothes/{id}/garment` | 옷 SVG 그림 |
-| GET | `/api/characters/{A~D}` | 계절에 맞는 캐릭터 그림 (인증 없음) |
+| GET | `/api/memos?clothesIds=&character=` | 코디 메시지 → `{message}` |
+| PUT | `/api/memos?clothesIds=&character=` | 코디 메시지 저장(본문 `{message}`, 100자, 빈 값이면 삭제) |
+| POST | `/api/clothes/{id}/product` | 옷 하나만 담은 상품 이미지 생성(비용 발생) → `{cutoutUrl}` |
+| DELETE | `/api/clothes/{id}/product` | 상품 이미지를 버리고 원본 사진 사용 |
+| GET | `/api/characters/{A~D}?hair=` | 계절에 맞는 캐릭터 그림 (인증 없음). `hair` 는 `black_long_wave` 처럼 색_길이_모양, 빈 값이면 기본 |
 
 #### `POST /api/auth/login`
 
@@ -84,7 +89,7 @@
 
 > `POST /api/recommendations/image?clothesIds=1,2&character=A&cachedOnly=false` → `{ "imageUrl": "..." }`. `cachedOnly=true` 면 새로 만들지 않고, 저장분이 없으면 `""`. 성별이 안 맞는 옷이 있으면 `400`.
 >
-> `GET /api/recommendations/saved?character=A` → `[ { "imageUrl", "season": "winter"|null, "clothesIds": [1,2] } ]` (최신순).
+> `GET /api/recommendations/saved?character=A` → `[ { "imageUrl", "createdAt": "2026.12.30", "season": "winter"|null, "clothesIds": [1,2] } ]` (최신순).
 >
 > `POST /api/recommendations/{id}/image?setNo=1&character=A|B|C|D` → `{ "imageUrl": "..." }`. 처음에는 생성(20초 안팎), 이후 저장본. 키 없음 `503`, 한도 `429`, 생성 실패 `502`. 옷 사진이 Google 로 전송된다.
 
@@ -102,7 +107,7 @@
 
 필요 조건: 확정(`confirmed`)된 **상의·하의 각 1벌 이상**. 신발·아우터는 선택 (신발이 없으면 세트에서 빠지고, 아우터는 기온이 낮을 때만 포함). 모자라면 `422` + `message`.
 
-요청: `{ "place": "회사", "mood": "포멀", "lat": 37.5, "lon": 127.0 }`
+요청: `{ "place": "회사", "mood": "포멀", "lat": 37.5, "lon": 127.0 }` (`style`: 선택, `PURE`·`MATURE`·`CUTE`·`NEAT`)
 응답:
 ```json
 {

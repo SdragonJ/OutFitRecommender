@@ -107,10 +107,10 @@ OutFitRecommender/                  ← 프로젝트 루트 (C:\Project\OutFitRe
 │   ├── app.json                    ← Expo 설정
 │   └── src/
 │       ├── screens/                ← Login, Home, Settings, Closet, ClothesAdd, RecommendChat, RecommendResult, Preference, ClothesEdit, TryOn, SavedOutfits, Favorite
-│       ├── components/             ← ClothesCard, CategoryTab, ChoiceButton, Avatar(캐릭터+옷 SVG), GarmentThumb(옷 미리보기), CharacterPicker(스타일·남녀 선택), ClothesFields(옷 정보 입력), PhotoWithBoxes(원본 사진+빨간 표시), OutfitPicker(옷 고르기), HeartButton(좋아요)
+│       ├── components/             ← ClothesCard, CategoryTab, ChoiceButton, GarmentThumb(옷 미리보기), CharacterPicker(스타일·남녀 선택), ClothesFields(옷 정보 입력), PhotoWithBoxes(원본 사진+빨간 표시), OutfitPicker(옷 고르기), HeartButton(좋아요)
 │       ├── character.ts            ← 캐릭터(A~D) 선택 저장(AsyncStorage)
 │       ├── webSupport.ts       ← 웹 브라우저용 보완(알림창)
-│       ├── avatarParts.ts / avatarSvg.ts  ← 캐릭터 SVG 조각 + 옷 합성
+│       ├── character.ts            ← 캐릭터·머리 설정
 │       ├── warp.ts             ← 체형별 폭 변형 (여자·남자)
 │       ├── navigation/             ← 스택 네비게이터
 │       ├── api/client.ts          ← Back 호출

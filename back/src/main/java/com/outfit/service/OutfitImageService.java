@@ -18,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -43,6 +44,8 @@ public class OutfitImageService {
             Category.BOTTOM, "the bottom (trousers, shorts or skirt)",
             Category.OUTER, "the outer layer, worn over the top",
             Category.SHOES, "the pair of shoes");
+
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy.MM.dd");
 
     private final RecommendationRepository recoRepo;
     private final RecommendationItemRepository itemRepo;
@@ -84,12 +87,12 @@ public class OutfitImageService {
                 .map(i -> clothesRepo.findById(i.getClothesId())
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "지워진 옷이 있어요.")))
                 .toList();
-        return dress(userId, clothes, character, false);
+        return dress(userId, clothes, character, false, "");
     }
 
     /** 추천 결과에서 직접 벗기거나 바꾼 조합. 같은 조합이면 저장해 둔 이미지를 돌려준다.
      *  cachedOnly 면 새로 만들지 않고, 저장해 둔 것이 없을 때 빈 문자열을 돌려준다 (비용 없음). */
-    public String imageForClothes(Long userId, List<Long> clothesIds, String character, boolean cachedOnly) {
+    public String imageForClothes(Long userId, List<Long> clothesIds, String character, boolean cachedOnly, String hair) {
         requireCharacter(character);
         List<Clothes> clothes = clothesRepo.findAllById(clothesIds).stream()
                 .filter(c -> c.getUserId().equals(userId) && c.getCategory() != null)
@@ -98,7 +101,7 @@ public class OutfitImageService {
         if (clothes.isEmpty() || clothes.size() != clothesIds.size()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "옷을 찾을 수 없어요.");
         }
-        return dress(userId, clothes, character, cachedOnly);
+        return dress(userId, clothes, character, cachedOnly, hair);
     }
 
     private static void requireCharacter(String character) {
@@ -107,14 +110,16 @@ public class OutfitImageService {
         }
     }
 
-    private String dress(Long userId, List<Clothes> clothes, String character, boolean cachedOnly) {
+    private String dress(Long userId, List<Clothes> clothes, String character, boolean cachedOnly, String hair) {
         Target gender = "B".equals(character) || "D".equals(character) ? Target.MALE : Target.FEMALE;
         if (!clothes.stream().allMatch(c -> c.getTarget().fits(gender))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "선택한 캐릭터의 성별에 맞지 않는 옷이 있어요.");
         }
-        String key = version(character) + ":" + clothes.stream()
+        String combo = clothes.stream()
                 .map(c -> String.valueOf(c.getId()))
                 .collect(Collectors.joining(","));
+        byte[] model = characterImage(character, hair);
+        String key = version(character, model) + ":" + combo;
 
         // 같은 코디를 동시에 두 번 만들어 비용이 두 번 나가지 않게 막는다.
         synchronized (locks.computeIfAbsent(userId + "/" + key, k -> new Object())) {
@@ -124,12 +129,19 @@ public class OutfitImageService {
             if (!cached.isEmpty()) {
                 return cached.get(0);
             }
+            // 머리를 바꿔도 만들어 둔 코디는 그 모습 그대로 보여 준다 (다시 만들지 않는다)
+            List<String> otherHair = jdbc.queryForList(
+                    "SELECT image_url FROM outfit_image WHERE user_id = ? AND cache_key LIKE ? ORDER BY created_at DESC LIMIT 1",
+                    String.class, userId, anyHair(character) + ":" + combo);
+            if (!otherHair.isEmpty()) {
+                return otherHair.get(0);
+            }
             if (cachedOnly) {
                 return "";
             }
 
             List<byte[]> inputs = new ArrayList<>();
-            inputs.add(characterImage(character));
+            inputs.add(model);
 
             StringBuilder prompt = new StringBuilder("Image 1 is the character. ");
 
@@ -142,6 +154,9 @@ public class OutfitImageService {
 
             // 지시문은 캐릭터별 파일(resources/prompts/character-*.txt)에서 읽는다
             prompt.append(filePrompt(character)).append(' ');
+            if (!hair.isEmpty()) {
+                prompt.append("Keep the hairstyle and hair colour exactly as in Image 1. ");
+            }
 
 
             if (clothes.stream().noneMatch(c -> c.getCategory() == Category.SHOES)) {
@@ -162,7 +177,6 @@ public class OutfitImageService {
             }
             String url = storage.store(result, "jpg");
             jdbc.update("INSERT INTO outfit_image (user_id, cache_key, image_url) VALUES (?, ?, ?)", userId, key, url);
-            purgeStale(userId, character); // 새 이미지를 만든 뒤에만 지운다 (생성이 막히면 예전 것을 남긴다)
             return url;
         }
     }
@@ -171,16 +185,54 @@ public class OutfitImageService {
     public List<RecommendationDtos.SavedOutfit> saved(Long userId, String character, boolean today) {
         requireCharacter(character);
         return jdbc.query(
-                "SELECT cache_key, image_url FROM outfit_image WHERE user_id = ? AND cache_key LIKE ? "
+                "SELECT cache_key, image_url, created_at FROM outfit_image WHERE user_id = ? AND cache_key LIKE ? "
                         + (today ? "AND created_at >= CURDATE() " : "") + "ORDER BY created_at DESC",
                 (rs, n) -> {
                     String[] key = rs.getString("cache_key").split(":", 2);
                     String[] version = key[0].split("-"); // 캐릭터-기본값-계절-계절값
                     return new RecommendationDtos.SavedOutfit(rs.getString("image_url"),
+                            rs.getTimestamp("created_at").toLocalDateTime().format(DATE),
                             version.length == 4 ? version[2] : null,
                             Arrays.stream(key[1].split(",")).map(Long::valueOf).toList());
                 },
                 userId, character + "-%");
+    }
+
+    /** 보관함에서 고른 착용 이미지를 지운다. 그 조합의 이미지가 더 없으면 좋아요와 메시지도 지운다. */
+    public void deleteSaved(Long userId, List<String> imageUrls) {
+        for (String url : imageUrls) {
+            List<String> keys = jdbc.queryForList(
+                    "SELECT cache_key FROM outfit_image WHERE user_id = ? AND image_url = ?", String.class, userId, url);
+            if (keys.isEmpty()) {
+                continue; // 내 것이 아니거나 이미 지운 것
+            }
+            jdbc.update("DELETE FROM outfit_image WHERE user_id = ? AND image_url = ?", userId, url);
+            try {
+                storage.delete(url);
+            } catch (RuntimeException e) {
+                log.warn("착용 이미지 파일 삭제 실패 {}: {}", url, e.toString());
+            }
+            for (String key : keys) {
+                forgetIfGone(userId, key.substring(0, 1), comboOf(key));
+            }
+        }
+    }
+
+    private void forgetIfGone(Long userId, String character, String combo) {
+        boolean left = jdbc.queryForList("SELECT cache_key FROM outfit_image WHERE user_id = ? AND cache_key LIKE ?",
+                        String.class, userId, character + "-%").stream()
+                .anyMatch(key -> comboOf(key).equals(combo));
+        if (!left) {
+            jdbc.update("DELETE FROM outfit_like WHERE user_id = ? AND character_id = ? AND clothes_ids = ?",
+                    userId, character, combo);
+            jdbc.update("DELETE FROM outfit_memo WHERE user_id = ? AND character_id = ? AND clothes_ids = ?",
+                    userId, character, combo);
+        }
+    }
+
+    /** 캐시 키의 옷 id 목록을 좋아요·메시지와 같은 모양(오름차순)으로. */
+    private static String comboOf(String cacheKey) {
+        return OutfitScorer.comboKey(Arrays.stream(cacheKey.split(":", 2)[1].split(",")).map(Long::valueOf).toList());
     }
 
     /** 지금 계절·기본 그림으로 바로 보여 줄 수 있는 조합들 ({@link OutfitScorer#comboKey}). */
@@ -189,7 +241,7 @@ public class OutfitImageService {
             return Set.of();
         }
         return jdbc.queryForList("SELECT cache_key FROM outfit_image WHERE user_id = ? AND cache_key LIKE ?",
-                        String.class, userId, version(character) + ":%").stream()
+                        String.class, userId, anyHair(character) + ":%").stream()
                 .map(key -> OutfitScorer.comboKey(
                         Arrays.stream(key.split(":", 2)[1].split(",")).map(Long::valueOf).toList()))
                 .collect(Collectors.toSet());
@@ -203,8 +255,42 @@ public class OutfitImageService {
         return urls.isEmpty() ? null : urls.get(0);
     }
 
-    /** 사진에서 그 옷 부분만 잘라 보낸다 (다른 옷이 섞이지 않게). */
+    /** 그 옷이 들어간 착용 이미지를 지운다 (옷의 참고 이미지가 바뀌었을 때). */
+    void forget(Long userId, Long clothesId) {
+        String where = " FROM outfit_image WHERE user_id = ? "
+                + "AND CONCAT(',', SUBSTRING_INDEX(cache_key, ':', -1), ',') LIKE ?";
+        deleteUnliked(userId, where, userId, "%," + clothesId + ",%");
+    }
+
+    /** 조건에 맞는 착용 이미지를 지운다. 좋아요한 코디의 것은 저장해 둔 모습 그대로 남긴다. */
+    private void deleteUnliked(Long userId, String where, Object... args) {
+        Set<String> liked = jdbc.queryForList(
+                        "SELECT CONCAT(character_id, ':', clothes_ids) FROM outfit_like WHERE user_id = ?",
+                        String.class, userId).stream()
+                .collect(Collectors.toSet());
+        for (Map<String, Object> row : jdbc.queryForList("SELECT cache_key, image_url" + where, args)) {
+            String cacheKey = (String) row.get("cache_key");
+            String[] key = cacheKey.split(":", 2);
+            String combo = OutfitScorer.comboKey(Arrays.stream(key[1].split(",")).map(Long::valueOf).toList());
+            if (liked.contains(key[0].substring(0, 1) + ":" + combo)) {
+                continue;
+            }
+            jdbc.update("DELETE FROM outfit_image WHERE user_id = ? AND cache_key = ?", userId, cacheKey);
+            String url = (String) row.get("image_url");
+            try {
+                storage.delete(url);
+            } catch (RuntimeException e) {
+                log.warn("착용 이미지 파일 삭제 실패 {}: {}", url, e.toString());
+            }
+        }
+    }
+
+    /** 옷만 만든 이미지가 있으면 그것을, 없으면 사진에서 그 옷 부분만 잘라 보낸다. */
     private byte[] garmentPhoto(Clothes c) {
+        if (c.getCutoutUrl() != null) {
+            // 투명 부분은 fit 이 흰색으로 채운다
+            return images.toJpeg(images.fit(images.read(storage.load(c.getCutoutUrl())), 1024));
+        }
         BufferedImage full = images.read(storage.load(c.getImageUrl()));
         BufferedImage piece = c.getPhotoBox() == null ? null
                 : images.cropOrNull(full, PhotoBox.toPixels(c.getPhotoBox(), full.getWidth(), full.getHeight()));
@@ -212,12 +298,17 @@ public class OutfitImageService {
     }
 
     private static String latestPrefix(String character) {
-        return version(List.of("B", "C", "D").contains(character) ? character : "A") + ":%";
+        return anyHair(List.of("B", "C", "D").contains(character) ? character : "A") + ":%";
     }
 
     /** 캐릭터-기본값-계절-계절값. 계절이 바뀌어도 다른 계절에 만든 착용 이미지는 남겨 두고 내년에 다시 쓴다. */
-    private static String version(String character) {
-        return baseVersion(character) + "-" + CharacterAssets.season() + "-" + hash(characterImage(character));
+    private static String version(String character, byte[] model) {
+        return baseVersion(character) + "-" + CharacterAssets.season() + "-" + hash(model);
+    }
+
+    /** 지시문·기본 그림·계절은 같고 머리만 다른 것까지 찾는 LIKE 패턴. */
+    private static String anyHair(String character) {
+        return baseVersion(character) + "-" + CharacterAssets.season() + "-%";
     }
 
     /** 기본 그림이나 지시문 파일이 바뀌면 값이 달라진다. */
@@ -235,26 +326,6 @@ public class OutfitImageService {
         return Long.toHexString(crc.getValue());
     }
 
-    /** 기본 그림·지시문이 바뀌기 전 것, 그리고 이번 계절의 옛 그림으로 만든 착용 이미지만 지운다. */
-    private void purgeStale(Long userId, String character) {
-        String where = " FROM outfit_image WHERE user_id = ? AND cache_key LIKE ?"
-                + " AND (cache_key NOT LIKE ? OR (cache_key LIKE ? AND cache_key NOT LIKE ?))";
-        Object[] args = {userId, character + "%", baseVersion(character) + "-%",
-                baseVersion(character) + "-" + CharacterAssets.season() + "-%", version(character) + ":%"};
-        List<String> old = jdbc.queryForList("SELECT image_url" + where, String.class, args);
-        if (old.isEmpty()) {
-            return;
-        }
-        jdbc.update("DELETE" + where, args);
-        for (String url : old) {
-            try {
-                storage.delete(url);
-            } catch (RuntimeException e) {
-                log.warn("예전 착용 이미지 파일 삭제 실패 {}: {}", url, e.toString());
-            }
-        }
-    }
-
     /** 지시문 파일 내용. '#' 으로 시작하는 줄은 뺀다. */
     private static String filePrompt(String character) {
         byte[] file = CharacterAssets.read("prompts/character-" + character + ".txt");
@@ -267,8 +338,8 @@ public class OutfitImageService {
                 .collect(Collectors.joining(" "));
     }
 
-    private static byte[] characterImage(String character) {
-        byte[] image = CharacterAssets.readCharacter(character);
+    private static byte[] characterImage(String character, String hair) {
+        byte[] image = CharacterAssets.readCharacter(character, hair);
         if (image == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "캐릭터 그림이 없어요: characters/" + character + ".jpg");
         }

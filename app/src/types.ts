@@ -107,6 +107,8 @@ export interface RecommendationResponse {
 /** 코디 보관함의 한 장. season 은 예전에 만든 것이면 null. */
 export interface SavedOutfit {
   imageUrl: string;
+  /** 만든 날짜 (YYYY.MM.DD) */
+  createdAt?: string;
   season: 'spring' | 'summer' | 'fall' | 'winter' | null;
   clothesIds: number[];
 }

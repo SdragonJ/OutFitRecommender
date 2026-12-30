@@ -6,6 +6,7 @@ import com.outfit.dto.ClothesDtos.ClothesResponse;
 import com.outfit.service.AuthService;
 import com.outfit.service.ClothesService;
 import com.outfit.service.GarmentService;
+import com.outfit.service.ProductImageService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -33,7 +34,11 @@ public class ClothesController {
 
     private final GarmentService garmentService;
 
-    public ClothesController(ClothesService clothesService, AuthService authService, GarmentService garmentService) {
+    private final ProductImageService productService;
+
+    public ClothesController(ClothesService clothesService, AuthService authService, GarmentService garmentService,
+                             ProductImageService productService) {
+        this.productService = productService;
         this.garmentService = garmentService;
         this.clothesService = clothesService;
         this.authService = authService;
@@ -72,6 +77,23 @@ public class ClothesController {
                                        @PathVariable Long id) {
         Long userId = authService.resolveUserId(auth);
         return Map.of("garmentSvg", garmentService.garmentFor(userId, id));
+    }
+
+    /** 옷 하나만 담은 상품 이미지를 만든다(20초 안팎). 다시 부르면 새로 만든다. */
+    @PostMapping("/{id}/product")
+    public Map<String, String> createProduct(@RequestHeader(HttpHeaders.AUTHORIZATION) String auth,
+                                             @PathVariable Long id) {
+        Long userId = authService.resolveUserId(auth);
+        return Map.of("cutoutUrl", productService.create(userId, id));
+    }
+
+    /** 만든 상품 이미지를 버리고 원본 사진을 쓴다. */
+    @DeleteMapping("/{id}/product")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeProduct(@RequestHeader(HttpHeaders.AUTHORIZATION) String auth,
+                              @PathVariable Long id) {
+        Long userId = authService.resolveUserId(auth);
+        productService.remove(userId, id);
     }
 
     /** 카테고리 확정 / 색상·계절 태그 수정. */

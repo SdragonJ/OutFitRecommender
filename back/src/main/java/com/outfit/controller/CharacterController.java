@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -15,11 +16,11 @@ import org.springframework.web.server.ResponseStatusException;
 public class CharacterController {
 
     @GetMapping(value = "/api/characters/{id}", produces = MediaType.IMAGE_JPEG_VALUE)
-    public Resource character(@PathVariable String id) {
+    public Resource character(@PathVariable String id, @RequestParam(defaultValue = "") String hair) {
         if (!"A".equals(id) && !"B".equals(id) && !"C".equals(id) && !"D".equals(id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "없는 캐릭터예요.");
         }
-        byte[] image = CharacterAssets.readCharacter(id);
+        byte[] image = CharacterAssets.readCharacter(id, hair);
         if (image == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "캐릭터 그림이 아직 없어요.");
         }

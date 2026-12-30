@@ -1,6 +1,6 @@
 // 백엔드 호출 래퍼 (fetch). 엔드포인트는 API.md 기준.
 import { Platform } from 'react-native';
-import { loadCharacterId, loadGender } from '../character';
+import { CharacterId, hairOf, loadCharacterId, loadGender } from '../character';
 import { loadPrefs } from '../prefs';
 import { Category, Clothes, LoginResponse, Pattern, RecommendationResponse, Season, Target, SavedOutfit } from '../types';
 
@@ -128,11 +128,18 @@ export const api = {
   drawGarment: (serverUrl: string, token: string, clothesId: number) =>
     request<{ garmentSvg: string }>(serverUrl, `/api/clothes/${clothesId}/garment`, { method: 'POST', token }),
 
+  /** 옷 하나만 담은 상품 이미지를 만든다(비용 발생, 20초 안팎). */
+  makeProduct: (serverUrl: string, token: string, clothesId: number) =>
+    request<{ cutoutUrl: string }>(serverUrl, `/api/clothes/${clothesId}/product`, { method: 'POST', token }),
+
+  removeProduct: (serverUrl: string, token: string, clothesId: number) =>
+    request<void>(serverUrl, `/api/clothes/${clothesId}/product`, { method: 'DELETE', token }),
+
   /** 옷 조합의 착용 이미지. cachedOnly 면 저장해 둔 것만 찾는다(없으면 imageUrl 이 빈 문자열, 비용 없음). */
   customImage: (serverUrl: string, token: string, clothesIds: number[], character: string, cachedOnly: boolean) =>
     request<{ imageUrl: string }>(
       serverUrl,
-      `/api/recommendations/image?clothesIds=${clothesIds.join(',')}&character=${character}&cachedOnly=${cachedOnly}`,
+      `/api/recommendations/image?clothesIds=${clothesIds.join(',')}&character=${character}&cachedOnly=${cachedOnly}&hair=${hairOf(character as CharacterId)}`,
       { method: 'POST', token },
     ),
 
@@ -146,9 +153,23 @@ export const api = {
       token,
     }),
 
+  /** 코디 조합에 남긴 메시지 (없으면 빈 문자열) */
+  memo: (serverUrl: string, token: string, clothesIds: number[], character: string) =>
+    request<{ message: string }>(serverUrl, `/api/memos?clothesIds=${clothesIds.join(',')}&character=${character}`, { token }),
+
+  setMemo: (serverUrl: string, token: string, clothesIds: number[], character: string, message: string) =>
+    request<void>(serverUrl, `/api/memos?clothesIds=${clothesIds.join(',')}&character=${character}`, {
+      method: 'PUT',
+      token,
+      json: { message },
+    }),
+
   /** 코디 보관함: 만들어 둔 착용 이미지 */
   savedOutfits: (serverUrl: string, token: string, character: string, today = false) =>
     request<SavedOutfit[]>(serverUrl, `/api/recommendations/saved?character=${character}&today=${today}`, { token }),
+
+  deleteSaved: (serverUrl: string, token: string, imageUrls: string[]) =>
+    request<void>(serverUrl, '/api/recommendations/saved/delete', { method: 'POST', token, json: imageUrls }),
 
   homeImage: (serverUrl: string, token: string, character: string) =>
     request<{ imageUrl: string }>(serverUrl, `/api/recommendations/home-image?character=${character}`, { token }),
@@ -156,11 +177,11 @@ export const api = {
   getRecommendation: (serverUrl: string, token: string, id: number) =>
     request<RecommendationResponse>(serverUrl, `/api/recommendations/${id}`, { token }),
 
-  recommend: async (serverUrl: string, token: string, place: string, mood: string, coords?: { lat: number; lon: number }, seen?: number[]) =>
+  recommend: async (serverUrl: string, token: string, place: string, mood: string, coords?: { lat: number; lon: number }, seen?: number[], style?: string) =>
     request<RecommendationResponse>(serverUrl, '/api/recommendations', {
       method: 'POST',
       token,
-      json: { place, mood, ...coords, seen, prefs: await loadPrefs(), gender: await loadGender(), character: await loadCharacterId() },
+      json: { place, mood, ...coords, seen, style, prefs: await loadPrefs(), gender: await loadGender(), character: await loadCharacterId() },
     }),
 };
 

@@ -42,6 +42,7 @@ Thumbs.db
 desktop.ini
 
 # Logs / temp
+back/logs/
 *.log
 npm-debug.log*
 yarn-error.log*

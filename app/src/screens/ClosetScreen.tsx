@@ -194,7 +194,7 @@ export default function ClosetScreen({ navigation }: Props) {
           >
             <View>
               {/* 가운데는 항상 캐릭터용 옷 그림, 오른쪽 아래는 원본 사진에서의 위치 */}
-              <GarmentThumb svg={item.garmentSvg} category={item.category} />
+              <GarmentThumb svg={item.garmentSvg} category={item.category} cutout={resolveImageUrl(serverUrl, item.cutoutUrl)} />
               {!item.garmentSvg && (
                 <Text style={[styles.pending, { color: '#4a3238' }]}>그림 준비 중</Text>
               )}
@@ -222,7 +222,7 @@ export default function ClosetScreen({ navigation }: Props) {
       ) : (
         <View style={{ gap: 8 }}>
           <Button title="옷 등록" onPress={() => navigation.navigate('ClothesAdd')} />
-          <Button title="오늘의 코디 추천" secondary onPress={() => navigation.navigate('RecommendChat')} />
+          <Button title="오늘의 코디 추천" secondary onPress={() => navigation.navigate('Today')} />
         </View>
       )}
 

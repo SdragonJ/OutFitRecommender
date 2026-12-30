@@ -96,7 +96,8 @@ public class RecommendationService {
                 recent,
                 shownPairs(userId, req.seen()),
                 req.prefs(),
-                req.character() == null ? Set.of() : outfitImages.savedCombos(userId, req.character()));
+                req.character() == null ? Set.of() : outfitImages.savedCombos(userId, req.character()),
+                req.style());
 
         Recommendation reco = new Recommendation();
         reco.setUserId(userId);

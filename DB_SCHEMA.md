@@ -5,7 +5,7 @@
 > DB 스키마가 변경되면 `back/db/schema/*.sql`과 **이 파일을 함께** 수정합니다.
 > 업무 흐름은 [BUSINESS_FLOW.md](./BUSINESS_FLOW.md), API는 [API.md](./API.md)를 보세요.
 
-- 스키마 파일: `back/db/schema/00_database.sql`, `01_users.sql`, `02_clothes.sql`, `03_recommendation.sql`, `04_usage.sql`, `05_clothes_cutout.sql`, `06_clothes_garment.sql`, `07_clothes_attributes.sql`, `08_clothes_photo_box.sql`, `09_outfit_image.sql`, `10_clothes_target.sql`, `11_outfit_like.sql` (로컬 DB 적용 완료)
+- 스키마 파일: `back/db/schema/00_database.sql`, `01_users.sql`, `02_clothes.sql`, `03_recommendation.sql`, `04_usage.sql`, `05_clothes_cutout.sql`, `06_clothes_garment.sql`, `07_clothes_attributes.sql`, `08_clothes_photo_box.sql`, `09_outfit_image.sql`, `10_clothes_target.sql`, `11_outfit_like.sql`, `12_outfit_memo.sql` (로컬 DB 적용 완료)
 - 적용 스크립트: `back/scripts/setup-mysql.ps1` (작성됨)
 - JPA 는 `ddl-auto: validate` — 테이블은 위 SQL 로만 만들고 앱은 매핑만 검증
 - 로컬 MySQL 에 `setup-mysql.ps1` 로 적용하고 백엔드 기동(`ddl-auto: validate` 통과)까지 확인함 (2026.12.21)
@@ -24,6 +24,7 @@ erDiagram
     users ||--o{ ai_usage : "user_id"
     users ||--o{ outfit_image : "user_id"
     users ||--o{ outfit_like : "user_id"
+    users ||--o{ outfit_memo : "user_id"
 ```
 
 ---
@@ -39,6 +40,7 @@ erDiagram
 | `ai_usage` | AI 하루 사용량 (사용자·날짜별 횟수) | ✅ |
 | `outfit_image` | 착용 이미지 저장 | ✅ |
 | `outfit_like` | 좋아요한 조합. 키: 사용자 + 캐릭터 + 옷 id 목록(오름차순). JPA 없이 `JdbcTemplate` | ✅ |
+| `outfit_memo` | 코디 조합 메시지(100자). 키는 `outfit_like` 와 같음. `JdbcTemplate` | ✅ |
 
 카테고리·슬롯 값은 별도 코드 테이블 없이 애플리케이션 상수로 관리한다(MVP 단순화).
 
@@ -66,7 +68,7 @@ erDiagram
 | category | VARCHAR(10) | idx | `TOP` / `BOTTOM` / `OUTER` / `SHOES` (사용자 확정값) |
 | image_url | VARCHAR(500) | | S3 객체 URL |
 | `photo_box` | VARCHAR(40) | NULL | 사진 속 옷 위치 (0~1 비율). 08 SQL |
-| cutout_url | VARCHAR(500) | NULL | 배경 제거한 옷 PNG URL (없으면 image_url 사용). 기존 DB 는 `back/db/schema/05_clothes_cutout.sql` 로 추가 |
+| cutout_url | VARCHAR(500) | NULL | 옷 하나만 생성한 상품 이미지 URL (없으면 image_url 사용). 기존 DB 는 `back/db/schema/05_clothes_cutout.sql` 로 추가 |
 | garment_svg | MEDIUMTEXT | NULL | 캐릭터에 입히는 옷 SVG 조각 (AI 생성). 기존 DB 는 `back/db/schema/06_clothes_garment.sql` 로 추가 |
 | sub_type | VARCHAR(30) | NULL | 세부 종류. 기존 DB 는 `back/db/schema/07_clothes_attributes.sql` 로 아래 4개 컬럼 추가 |
 | pattern | VARCHAR(10) | NULL | SOLID / STRIPE / CHECK / PRINT |

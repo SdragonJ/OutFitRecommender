@@ -10,6 +10,7 @@ import type { RootStackParamList } from './src/navigation/types';
 import HomeScreen from './src/screens/HomeScreen';
 import FavoriteScreen from './src/screens/FavoriteScreen';
 import TryOnScreen from './src/screens/TryOnScreen';
+import TodayScreen from './src/screens/TodayScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import ClosetScreen from './src/screens/ClosetScreen';
 import ClothesEditScreen from './src/screens/ClothesEditScreen';
@@ -77,9 +78,10 @@ function Root() {
           {token ? (
             <>
               <Stack.Screen name="Home" component={HomeScreen} options={{ title: 'OutFit' }} />
-              <Stack.Screen name="TryOn" component={TryOnScreen} options={{ title: '입혀보기' }} />
+              <Stack.Screen name="Today" component={TodayScreen} options={{ title: '오늘의 코디 추천' }} />
+              <Stack.Screen name="TryOn" component={TryOnScreen} options={{ title: '코디 만들기' }} />
               <Stack.Screen name="Favorite" component={FavoriteScreen} options={{ title: '선호 코디 추천' }} />
-              <Stack.Screen name="SavedOutfits" component={SavedOutfitsScreen} options={({ route }) => ({ title: route.params?.today ? '오늘의 조합 기록' : '코디 보관함' })} />
+              <Stack.Screen name="SavedOutfits" component={SavedOutfitsScreen} options={({ route }) => ({ title: route.params?.today ? '코디 조합 기록' : '코디 보관함' })} />
               <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: '설정' }} />
               <Stack.Screen name="Closet" component={ClosetScreen} options={{ title: '옷장' }} />
               <Stack.Screen name="ClothesAdd" component={ClothesAddScreen} options={{ title: '옷 등록' }} />

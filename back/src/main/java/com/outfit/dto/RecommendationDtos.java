@@ -12,7 +12,7 @@ public final class RecommendationDtos {
 
     /** {@code POST /api/recommendations} 요청. */
     /** 코디 보관함의 한 장. season 은 예전에 만든 것이면 null. */
-    public record SavedOutfit(String imageUrl, String season, List<Long> clothesIds) {
+    public record SavedOutfit(String imageUrl, String createdAt, String season, List<Long> clothesIds) {
     }
 
     public record RecommendationRequest(
@@ -27,7 +27,9 @@ public final class RecommendationDtos {
             /* 고른 캐릭터의 성별(MALE/FEMALE). 맞는 옷과 공용 옷만 추천한다. */
             Target gender,
             /* 고른 캐릭터(A~D). 그 캐릭터로 만들어 둔 조합을 우선한다. */
-            String character
+            String character,
+            /* 코디 만들기에서 고른 느낌: PURE / MATURE / CUTE / NEAT. 없으면 null */
+            String style
     ) {
     }
 

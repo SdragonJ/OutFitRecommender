@@ -5,14 +5,13 @@ import { api, resolveImageUrl } from '../api/client';
 import { useAuth } from '../auth';
 import { characterImage, fits, useCharacter } from '../character';
 import CharacterPicker from '../components/CharacterPicker';
-import type { Garments } from '../avatarSvg';
 import HeartButton from '../components/HeartButton';
-import GarmentThumb from '../components/GarmentThumb';
+import LookOverlay, { LookItem } from '../components/LookOverlay';
 import OutfitPicker from '../components/OutfitPicker';
 import { Button } from '../components/ui';
 import type { RootStackParamList } from '../navigation/types';
 import { useTheme } from '../theme';
-import { CATEGORY_LABEL, Category, Clothes, RecommendationResponse, isDress } from '../types';
+import { Category, Clothes, RecommendationResponse, isDress } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RecommendResult'>;
 
@@ -39,7 +38,7 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
     if (!data) return;
     let stopped = false;
     const missing = new Set<number>();
-    data.sets.forEach((s) => s.items.forEach((it) => !it.clothes.garmentSvg && missing.add(it.clothes.id)));
+    data.sets.forEach((s) => s.items.forEach((it) => !it.clothes.garmentSvg && !it.clothes.cutoutUrl && missing.add(it.clothes.id)));
     (async () => {
       for (const id of missing) {
         if (stopped) return;
@@ -120,7 +119,7 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
     // 원피스와 하의는 같이 입지 않는다
     if (c.category === 'TOP' && isDress(c)) change(no, 'BOTTOM', null);
     if (c.category === 'BOTTOM' && isDress(closet.find((x) => x.id === current.TOP))) change(no, 'TOP', null);
-    if (c.garmentSvg || drawn[c.id]) return;
+    if (c.cutoutUrl || c.garmentSvg || drawn[c.id]) return;
     setFailed(({ [c.id]: _, ...rest }) => rest);
     try {
       const { garmentSvg } = await api.drawGarment(serverUrl, token!, c.id);
@@ -172,7 +171,7 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
     worn[slot] = id === null ? undefined : closet.find((c) => c.id === id) ?? worn[slot];
   }
 
-  const garments: Garments = {};
+  const garments: Partial<Record<Category, string>> = {}; // 슬롯 → 서버가 준 옷 SVG 조각
   let drawing = 0;
   let error: string | undefined;
   for (const slot of SLOT_ORDER) {
@@ -181,10 +180,14 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
     const svg = c.garmentSvg ?? drawn[c.id];
     if (svg) garments[slot] = svg;
     else if (failed[c.id]) error = failed[c.id];
-    else drawing += 1;
+    else if (!c.cutoutUrl) drawing += 1;
   }
 
   const photo = photoKey ? photos[photoKey] : undefined;
+  const look: LookItem[] = SLOT_ORDER.flatMap((slot) => {
+    const c = worn[slot];
+    return c ? [{ id: c.id, slot, cutoutUrl: c.cutoutUrl, garmentSvg: garments[slot], imageUrl: c.imageUrl, subType: c.subType }] : [];
+  });
   // 신발은 추천에 있거나 내 옷장에 있을 때만 칸을 만든다
   const slots = SLOT_ORDER.filter((s) => s !== 'SHOES' || worn[s] || closet.some((c) => c.category === s));
 
@@ -192,63 +195,39 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
       <CharacterPicker character={character} onChange={setCharacterId} />
 
-      <View style={styles.look}>
-      <View style={[styles.stage, styles.lookPhoto, { backgroundColor: colors.soft }]}>
-        {mismatch ? (
-          <>
-            <Image source={{ uri: characterImage(serverUrl, character) }} style={styles.photo} resizeMode="contain" />
-            <Text style={{ color: '#4a3238', fontSize: 12, paddingHorizontal: 12, textAlign: 'center' }}>
-              이 코디에는 이 캐릭터가 입을 수 없는 옷이 있어요. ‘다른 조합 보기’를 눌러 주세요.
-            </Text>
-          </>
-        ) : photo?.url ? (
-          <View style={{ alignSelf: 'stretch' }}>
-            <Image source={{ uri: resolveImageUrl(serverUrl, photo.url) }} style={styles.photo} resizeMode="contain" />
-            <HeartButton clothesIds={ids.split(',').map(Number)} character={character} />
-          </View>
-        ) : (
-          <>
-            {/* 만들기 전·실패·옷을 모두 벗었을 때는 같은 캐릭터의 기본 그림(흰 티 + 흰 반바지) */}
-            <Image source={{ uri: characterImage(serverUrl, character) }} style={styles.photo} resizeMode="contain" />
-            {photo?.error && <Text style={{ color: '#4a3238', fontSize: 12, paddingHorizontal: 12 }}>{photo.error}</Text>}
-            {photo?.loading ? (
-              <View style={styles.drawing}>
-                <ActivityIndicator color="#4a3238" size="small" />
-                <Text style={{ color: '#4a3238', fontSize: 12 }}>실제처럼 입혀 보는 중이에요 (약 20초)</Text>
-              </View>
-            ) : (
-              photoKey &&
-              photo && (
-                <View style={styles.make}>
-                  <Button title="입혀보기" onPress={() => loadPhoto(photoKey, false)} />
-                </View>
-              )
-            )}
-          </>
-        )}
-        {drawing > 0 && (
-          <View style={styles.drawing}>
-            <ActivityIndicator color="#4a3238" size="small" />
-            <Text style={{ color: '#4a3238', fontSize: 12 }}>옷 {drawing}벌을 그리는 중이에요</Text>
-          </View>
-        )}
-        {error && <Text style={{ color: '#4a3238', fontSize: 12 }}>{error} 다시 고르면 재시도해요.</Text>}
+      {/* 착용 이미지는 3:4 그대로 꽉 채운다. 안내·버튼은 그림 아래에 둔다. */}
+      <View style={[styles.stage, { backgroundColor: colors.soft }]}>
+        <Image
+          source={{ uri: !mismatch && photo?.url ? resolveImageUrl(serverUrl, photo.url) : characterImage(serverUrl, character) }}
+          style={styles.photo}
+          resizeMode="contain"
+        />
+        {!mismatch && <LookOverlay items={look} />}
+        {!mismatch && !!ids && <HeartButton clothesIds={ids.split(',').map(Number)} character={character} />}
       </View>
 
-      <View style={styles.side}>
-        {SLOT_ORDER.map((slot) => {
-          const c = worn[slot];
-          if (!c) return null;
-          const name = c.subType || CATEGORY_LABEL[slot];
-          return (
-            <View key={slot} style={{ gap: 2 }}>
-              <GarmentThumb svg={garments[slot]} category={slot} dress={isDress(c)} photo={resolveImageUrl(serverUrl, c.imageUrl)} />
-              <Text style={{ color: colors.subText, fontSize: 11, textAlign: 'center' }} numberOfLines={1}>{name}</Text>
-            </View>
-          );
-        })}
-      </View>
-      </View>
+      {mismatch && (
+        <Text style={[styles.note, { color: colors.subText }]}>
+          이 코디에는 이 캐릭터가 입을 수 없는 옷이 있어요. ‘다른 조합 보기’를 눌러 주세요.
+        </Text>
+      )}
+      {!mismatch && photo?.error && <Text style={[styles.note, { color: colors.subText }]}>{photo.error}</Text>}
+      {!mismatch && !photo?.url && photo?.loading && (
+        <View style={styles.drawing}>
+          <ActivityIndicator color={colors.text} size="small" />
+          <Text style={{ color: colors.subText, fontSize: 12 }}>입혀 보는 중이에요 (약 20초)</Text>
+        </View>
+      )}
+      {!mismatch && photoKey && photo && !photo.url && !photo.loading && (
+        <Button title="코디 만들기" onPress={() => loadPhoto(photoKey, false)} />
+      )}
+      {drawing > 0 && (
+        <View style={styles.drawing}>
+          <ActivityIndicator color={colors.text} size="small" />
+          <Text style={{ color: colors.subText, fontSize: 12 }}>옷 {drawing}벌을 그리는 중이에요</Text>
+        </View>
+      )}
+      {error && <Text style={[styles.note, { color: colors.subText }]}>{error} 다시 고르면 재시도해요.</Text>}
 
       <OutfitPicker
         key={set.setNo}
@@ -280,13 +259,10 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  look: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
-  lookPhoto: { flex: 1 },
-  side: { width: 72, gap: 8 },
-  stage: { alignItems: 'center', paddingVertical: 8, borderRadius: 24 },
-  photo: { width: '100%', aspectRatio: 3 / 4, borderRadius: 20 },
-  make: { alignSelf: 'stretch', paddingHorizontal: 12, paddingTop: 8 },
-  drawing: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stage: { aspectRatio: 3 / 4, borderRadius: 24, overflow: 'hidden' },
+  photo: { width: '100%', height: '100%' },
+  note: { fontSize: 12, textAlign: 'center' },
+  drawing: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   row: { flexDirection: 'row', gap: 8 },
   cell: { flex: 1 },
 });
