@@ -41,6 +41,10 @@
 | POST | `/api/clothes/{id}/product` | 옷 하나만 담은 상품 이미지 생성(비용 발생) → `{cutoutUrl}` |
 | DELETE | `/api/clothes/{id}/product` | 상품 이미지를 버리고 원본 사진 사용 |
 | GET | `/api/characters/{A~D}?hair=` | 계절에 맞는 캐릭터 그림 (인증 없음). `hair` 는 `black_long_wave` 처럼 색_길이_모양, 빈 값이면 기본 |
+| GET | `/api/characters/{A\|C}/hair?hair=&season=` | 착용 이미지 위에 겹치는 머리 PNG (인증 없음, 없으면 `404`) |
+| GET·PUT | `/api/memos?clothesIds=&character=` | 코디 메시지 조회·저장(100자, `{ "message" }`, 빈 값이면 삭제) |
+| POST | `/api/recommendations/saved/delete` | 보관함에서 선택 삭제 |
+| POST·DELETE | `/api/clothes/{id}/product` | 옷 상품 사진 만들기·지우기 |
 
 #### `POST /api/auth/login`
 

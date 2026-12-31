@@ -106,12 +106,11 @@ OutFitRecommender/                  ← 프로젝트 루트 (C:\Project\OutFitRe
 │   ├── package.json
 │   ├── app.json                    ← Expo 설정
 │   └── src/
-│       ├── screens/                ← Login, Home, Settings, Closet, ClothesAdd, RecommendChat, RecommendResult, Preference, ClothesEdit, TryOn, SavedOutfits, Favorite
-│       ├── components/             ← ClothesCard, CategoryTab, ChoiceButton, GarmentThumb(옷 미리보기), CharacterPicker(스타일·남녀 선택), ClothesFields(옷 정보 입력), PhotoWithBoxes(원본 사진+빨간 표시), OutfitPicker(옷 고르기), HeartButton(좋아요)
+│       ├── screens/                ← Login, Home, Settings, Closet, ClothesAdd, RecommendChat, RecommendResult, Preference, ClothesEdit, TryOn, SavedOutfits, Favorite, Today
+│       ├── components/             ← ClothesCard, CategoryTab, ChoiceButton, GarmentThumb(옷 미리보기), CharacterPicker(스타일·남녀 선택), ClothesFields(옷 정보 입력), PhotoWithBoxes(원본 사진+빨간 표시), OutfitPicker(옷 고르기), HeartButton(좋아요), MemoButton(메시지), LookOverlay(옷 목록), LookImage(착용 이미지·머리 겹치기)
 │       ├── character.ts            ← 캐릭터(A~D) 선택 저장(AsyncStorage)
 │       ├── webSupport.ts       ← 웹 브라우저용 보완(알림창)
 │       ├── character.ts            ← 캐릭터·머리 설정
-│       ├── warp.ts             ← 체형별 폭 변형 (여자·남자)
 │       ├── navigation/             ← 스택 네비게이터
 │       ├── api/client.ts          ← Back 호출
 │       ├── auth.tsx · theme.tsx · prefs.ts · location.ts
@@ -127,14 +126,14 @@ OutFitRecommender/                  ← 프로젝트 루트 (C:\Project\OutFitRe
     │       ├── 02_clothes.sql
     │       ├── 03_recommendation.sql   ← recommendation + recommendation_item
     │       ├── 04_usage.sql        ← ai_usage (AI 하루 사용량)
-    │       └── 05~11_*.sql         ← 배경 제거·옷 그림·속성·사진 위치·착용 이미지·착용 대상·좋아요
+    │       └── 05~12_*.sql         ← 배경 제거·옷 그림·속성·사진 위치·착용 이미지·착용 대상·좋아요·메시지
     ├── scripts/
     │   └── setup-mysql.ps1         ← DB·스키마 적용 (PowerShell)
     └── src/main/
         ├── java/com/outfit/
         │   ├── OutfitApplication.java
         │   ├── config/             ← OutfitProperties, WebConfig(CORS), StaticFilesConfig(/files/**)
-        │   ├── controller/         ← Health, Auth, Clothes, Recommendation, Like, Character, GlobalExceptionHandler
+        │   ├── controller/         ← Health, Auth, Clothes, Recommendation, Like, Memo, Character, GlobalExceptionHandler
         │   ├── domain/             ← User, Clothes, Recommendation, RecommendationItem + Category/Season/Pattern/Target enum
         │   ├── dto/                ← AuthDtos, ClothesDtos, RecommendationDtos
         │   ├── repository/         ← User/Clothes/Recommendation/RecommendationItem Repository
@@ -148,7 +147,7 @@ OutFitRecommender/                  ← 프로젝트 루트 (C:\Project\OutFitRe
             ├── application.yml
             ├── application-local.yml.example   ← DB·AI 키 등 템플릿 (실제 application-local.yml 은 gitignore)
             ├── application-local.yml           ← (로컬 전용) DB 비번 + API 키
-            ├── characters/                     ← 기본 캐릭터 A~D.jpg + season/(계절 그림)
+            ├── characters/                     ← 기본 캐릭터 A~D.jpg + season/(계절) · hair/(머리별) · bun/(머리 묶은 바탕) · layer/(겹치는 머리)
             └── prompts/                        ← 캐릭터별 착용 지시문
 ```
 

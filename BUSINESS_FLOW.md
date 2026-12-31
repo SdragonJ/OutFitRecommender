@@ -135,6 +135,6 @@ sequenceDiagram
 
 ## 6. MVP 구현 범위
 
-항목별 상태는 [PROJECT_GOALS.md](./PROJECT_GOALS.md) 와 [README.md](./README.md) 를 봅니다. 첫 화면의 `입혀보기`에서는 추천 없이 내 옷을 눌러 2D 캐릭터에 바로 입혀 봅니다(D20). 남은 일은 [docs/작업방식.md](./docs/작업방식.md) §7 을 봅니다.
+항목별 상태는 [PROJECT_GOALS.md](./PROJECT_GOALS.md) 와 [README.md](./README.md) 를 봅니다. 첫 화면의 `입혀보기`에서는 추천 없이 옷을 골라 `입혀보기`로 착용 이미지를 만듭니다(D20·D27). 남은 일은 [docs/작업방식.md](./docs/작업방식.md) §7 을 봅니다.
 
 흐름·화면이 바뀌면 이 문서와 `DB_SCHEMA.md`, `DEV_LOG.md`를 함께 갱신합니다.
