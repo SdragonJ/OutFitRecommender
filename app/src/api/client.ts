@@ -1,6 +1,6 @@
 // 백엔드 호출 래퍼 (fetch). 엔드포인트는 API.md 기준.
 import { Platform } from 'react-native';
-import { CharacterId, hairOf, loadCharacterId, loadGender } from '../character';
+import { CharacterId, loadCharacterId, loadGender } from '../character';
 import { loadPrefs } from '../prefs';
 import { Category, Clothes, LoginResponse, Pattern, RecommendationResponse, Season, Target, SavedOutfit } from '../types';
 
@@ -139,7 +139,7 @@ export const api = {
   customImage: (serverUrl: string, token: string, clothesIds: number[], character: string, cachedOnly: boolean) =>
     request<{ imageUrl: string }>(
       serverUrl,
-      `/api/recommendations/image?clothesIds=${clothesIds.join(',')}&character=${character}&cachedOnly=${cachedOnly}&hair=${hairOf(character as CharacterId)}`,
+      `/api/recommendations/image?clothesIds=${clothesIds.join(',')}&character=${character}&cachedOnly=${cachedOnly}`,
       { method: 'POST', token },
     ),
 

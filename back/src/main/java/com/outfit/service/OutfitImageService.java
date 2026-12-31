@@ -87,12 +87,12 @@ public class OutfitImageService {
                 .map(i -> clothesRepo.findById(i.getClothesId())
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "지워진 옷이 있어요.")))
                 .toList();
-        return dress(userId, clothes, character, false, "");
+        return dress(userId, clothes, character, false);
     }
 
     /** 추천 결과에서 직접 벗기거나 바꾼 조합. 같은 조합이면 저장해 둔 이미지를 돌려준다.
      *  cachedOnly 면 새로 만들지 않고, 저장해 둔 것이 없을 때 빈 문자열을 돌려준다 (비용 없음). */
-    public String imageForClothes(Long userId, List<Long> clothesIds, String character, boolean cachedOnly, String hair) {
+    public String imageForClothes(Long userId, List<Long> clothesIds, String character, boolean cachedOnly) {
         requireCharacter(character);
         List<Clothes> clothes = clothesRepo.findAllById(clothesIds).stream()
                 .filter(c -> c.getUserId().equals(userId) && c.getCategory() != null)
@@ -101,7 +101,7 @@ public class OutfitImageService {
         if (clothes.isEmpty() || clothes.size() != clothesIds.size()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "옷을 찾을 수 없어요.");
         }
-        return dress(userId, clothes, character, cachedOnly, hair);
+        return dress(userId, clothes, character, cachedOnly);
     }
 
     private static void requireCharacter(String character) {
@@ -110,7 +110,7 @@ public class OutfitImageService {
         }
     }
 
-    private String dress(Long userId, List<Clothes> clothes, String character, boolean cachedOnly, String hair) {
+    private String dress(Long userId, List<Clothes> clothes, String character, boolean cachedOnly) {
         Target gender = "B".equals(character) || "D".equals(character) ? Target.MALE : Target.FEMALE;
         if (!clothes.stream().allMatch(c -> c.getTarget().fits(gender))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "선택한 캐릭터의 성별에 맞지 않는 옷이 있어요.");
@@ -118,7 +118,9 @@ public class OutfitImageService {
         String combo = clothes.stream()
                 .map(c -> String.valueOf(c.getId()))
                 .collect(Collectors.joining(","));
-        byte[] model = characterImage(character, hair);
+        // 여자 캐릭터는 머리를 묶은 바탕에 입히고, 머리는 앱에서 겹친다. 바탕 그림이 없으면 예전처럼 만든다.
+        byte[] bun = CharacterAssets.hasHairLayer(character) ? CharacterAssets.readBun(character) : null;
+        byte[] model = bun != null ? bun : characterImage(character);
         String key = version(character, model) + ":" + combo;
 
         // 같은 코디를 동시에 두 번 만들어 비용이 두 번 나가지 않게 막는다.
@@ -129,9 +131,9 @@ public class OutfitImageService {
             if (!cached.isEmpty()) {
                 return cached.get(0);
             }
-            // 머리를 바꿔도 만들어 둔 코디는 그 모습 그대로 보여 준다 (다시 만들지 않는다)
+            // 지시문·기본 그림이 같은 계절에 만들어 둔 것이 있으면 다시 만들지 않는다. 머리 겹치기용을 먼저 쓴다.
             List<String> otherHair = jdbc.queryForList(
-                    "SELECT image_url FROM outfit_image WHERE user_id = ? AND cache_key LIKE ? ORDER BY created_at DESC LIMIT 1",
+                    "SELECT image_url FROM outfit_image WHERE user_id = ? AND cache_key LIKE ? ORDER BY image_url LIKE '%/bun-%' DESC, created_at DESC LIMIT 1",
                     String.class, userId, anyHair(character) + ":" + combo);
             if (!otherHair.isEmpty()) {
                 return otherHair.get(0);
@@ -154,8 +156,9 @@ public class OutfitImageService {
 
             // 지시문은 캐릭터별 파일(resources/prompts/character-*.txt)에서 읽는다
             prompt.append(filePrompt(character)).append(' ');
-            if (!hair.isEmpty()) {
-                prompt.append("Keep the hairstyle and hair colour exactly as in Image 1. ");
+            if (bun != null) {
+                prompt.append("Keep the hair exactly as in Image 1: tied back tightly in a small bun, "
+                        + "with no bangs and no loose hair. ");
             }
 
 
@@ -175,7 +178,10 @@ public class OutfitImageService {
                 log.warn("착용 이미지 생성 실패 key={}: {}", key, e.toString());
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "착용 이미지를 만들지 못했어요.", e);
             }
-            String url = storage.store(result, "jpg");
+            // 파일 이름의 bun-캐릭터-계절 을 보고 앱이 머리를 겹친다
+            String url = bun != null
+                    ? storage.store(result, "bun-" + character + "-" + CharacterAssets.season() + "-", "jpg")
+                    : storage.store(result, "jpg");
             jdbc.update("INSERT INTO outfit_image (user_id, cache_key, image_url) VALUES (?, ?, ?)", userId, key, url);
             return url;
         }
@@ -338,8 +344,8 @@ public class OutfitImageService {
                 .collect(Collectors.joining(" "));
     }
 
-    private static byte[] characterImage(String character, String hair) {
-        byte[] image = CharacterAssets.readCharacter(character, hair);
+    private static byte[] characterImage(String character) {
+        byte[] image = CharacterAssets.readCharacter(character);
         if (image == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "캐릭터 그림이 없어요: characters/" + character + ".jpg");
         }

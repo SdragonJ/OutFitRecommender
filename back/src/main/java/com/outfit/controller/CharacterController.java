@@ -26,4 +26,15 @@ public class CharacterController {
         }
         return new ByteArrayResource(image);
     }
+
+    /** 착용 이미지 위에 겹치는 머리 (투명 PNG). */
+    @GetMapping(value = "/api/characters/{id}/hair", produces = MediaType.IMAGE_PNG_VALUE)
+    public Resource hair(@PathVariable String id, @RequestParam(defaultValue = "") String hair,
+                         @RequestParam String season) {
+        byte[] image = CharacterAssets.hasHairLayer(id) ? CharacterAssets.readHairLayer(id, hair, season) : null;
+        if (image == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "머리 그림이 없어요.");
+        }
+        return new ByteArrayResource(image);
+    }
 }

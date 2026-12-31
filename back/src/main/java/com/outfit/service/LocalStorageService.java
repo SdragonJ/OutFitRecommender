@@ -62,7 +62,12 @@ public class LocalStorageService implements StorageService {
 
     @Override
     public String store(byte[] data, String extension) {
-        String name = UUID.randomUUID().toString().replace("-", "") + "." + extension.toLowerCase();
+        return store(data, "", extension);
+    }
+
+    @Override
+    public String store(byte[] data, String prefix, String extension) {
+        String name = prefix + UUID.randomUUID().toString().replace("-", "") + "." + extension.toLowerCase();
         Path target = root.resolve(name).normalize();
         if (!target.startsWith(root)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "잘못된 파일명");

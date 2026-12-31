@@ -7,8 +7,9 @@ import { useAuth } from '../auth';
 import { CharacterId, characterImage, useCharacter } from '../character';
 import CharacterPicker from '../components/CharacterPicker';
 import HeartButton from '../components/HeartButton';
-import LookOverlay, { LookItem, lookOf } from '../components/LookOverlay';
+import LookOverlay, { LookItem, lookOf, lookUris } from '../components/LookOverlay';
 import { Button } from '../components/ui';
+import { LookImage } from '../components/LookImage';
 import type { RootStackParamList } from '../navigation/types';
 import { useTheme } from '../theme';
 
@@ -69,13 +70,16 @@ export default function HomeScreen({ navigation }: Props) {
       </View>
       <View style={styles.area} onLayout={(e) => setArea(e.nativeEvent.layout)}>
         <View style={[styles.stage, frame, { backgroundColor: colors.soft }]}>
-          <Image source={{ uri }} style={styles.photo} resizeMode="cover" />
-          {latest?.character === character && dressed?.url === latest.url && (
-            <>
-              <LookOverlay items={dressed.look} />
-              <HeartButton clothesIds={dressed.ids} character={character} />
-            </>
-          )}
+          <LookImage uri={uri} style={styles.photo} resizeMode="cover"
+            preload={latest?.character === character && dressed?.url === latest.url ? lookUris(serverUrl, dressed.look) : []}
+          >
+            {latest?.character === character && dressed?.url === latest.url && (
+              <>
+                <LookOverlay items={dressed.look} />
+                <HeartButton clothesIds={dressed.ids} character={character} />
+              </>
+            )}
+          </LookImage>
         </View>
       </View>
       <View style={{ gap: 8 }}>

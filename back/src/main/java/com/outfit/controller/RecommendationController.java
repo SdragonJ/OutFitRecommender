@@ -57,10 +57,9 @@ public class RecommendationController {
     public Map<String, String> customImage(@RequestHeader(HttpHeaders.AUTHORIZATION) String auth,
                                            @RequestParam List<Long> clothesIds,
                                            @RequestParam String character,
-                                           @RequestParam(defaultValue = "false") boolean cachedOnly,
-                                           @RequestParam(defaultValue = "") String hair) {
+                                           @RequestParam(defaultValue = "false") boolean cachedOnly) {
         Long userId = authService.resolveUserId(auth);
-        return Map.of("imageUrl", outfitImageService.imageForClothes(userId, clothesIds, character, cachedOnly, hair));
+        return Map.of("imageUrl", outfitImageService.imageForClothes(userId, clothesIds, character, cachedOnly));
     }
 
     /** 코디 보관함. */

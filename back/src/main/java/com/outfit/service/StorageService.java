@@ -11,6 +11,9 @@ public interface StorageService {
     /** 서버가 만든 이미지(줄이거나 잘라낸 결과)를 저장한다. {@code extension} 은 점 없이 (예: "jpg"). */
     String store(byte[] data, String extension);
 
+    /** {@link #store(byte[], String)} 와 같고 파일 이름 앞에 {@code prefix} 를 붙인다. */
+    String store(byte[] data, String prefix, String extension);
+
     /** 저장된 객체의 내용 (URL 기준). */
     byte[] load(String url);
 

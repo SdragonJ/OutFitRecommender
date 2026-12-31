@@ -7,9 +7,10 @@ import { useAuth } from '../auth';
 import { characterImage, fits, useCharacter } from '../character';
 import CharacterPicker from '../components/CharacterPicker';
 import HeartButton from '../components/HeartButton';
-import LookOverlay from '../components/LookOverlay';
+import LookOverlay, { lookUris } from '../components/LookOverlay';
 import OutfitPicker from '../components/OutfitPicker';
 import { Button, Chip } from '../components/ui';
+import { LookImage } from '../components/LookImage';
 import { currentCoords } from '../location';
 import type { RootStackParamList } from '../navigation/types';
 import { useTheme } from '../theme';
@@ -201,18 +202,20 @@ export default function TryOnScreen({ navigation }: Props) {
 
       <View style={[styles.stage, { backgroundColor: colors.soft }]}>
         {/* 만들어 둔 착용 이미지가 없으면 첫 화면과 같은 기본 캐릭터 그림 */}
-        <Image
-          source={{ uri: photo?.url ? resolveImageUrl(serverUrl, photo.url) : characterImage(serverUrl, character) }}
+        <LookImage
+          uri={photoKey && !photo ? undefined : photo?.url ? resolveImageUrl(serverUrl, photo.url) : characterImage(serverUrl, character)}
           style={styles.base}
           resizeMode="contain"
-        />
-        <LookOverlay
-          items={SLOT_ORDER.flatMap((slot) => {
-            const c = wornClothes[slot];
-            return c ? [{ ...c, slot }] : [];
-          })}
-        />
-        {!auto && ids.length > 0 && <HeartButton clothesIds={ids} character={character} />}
+          preload={lookUris(serverUrl, SLOT_ORDER.flatMap((slot) => (wornClothes[slot] ? [{ ...wornClothes[slot]!, slot }] : [])))}
+        >
+          <LookOverlay
+            items={SLOT_ORDER.flatMap((slot) => {
+              const c = wornClothes[slot];
+              return c ? [{ ...c, slot }] : [];
+            })}
+          />
+          {!auto && ids.length > 0 && <HeartButton clothesIds={ids} character={character} />}
+        </LookImage>
         {drawing.length > 0 && (
           <View style={styles.busy}>
             <ActivityIndicator color="#4a3238" size="small" />

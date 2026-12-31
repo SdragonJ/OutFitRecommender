@@ -6,9 +6,10 @@ import { useAuth } from '../auth';
 import { characterImage, fits, useCharacter } from '../character';
 import CharacterPicker from '../components/CharacterPicker';
 import HeartButton from '../components/HeartButton';
-import LookOverlay, { LookItem } from '../components/LookOverlay';
+import LookOverlay, { LookItem, lookUris } from '../components/LookOverlay';
 import OutfitPicker from '../components/OutfitPicker';
 import { Button } from '../components/ui';
+import { LookImage } from '../components/LookImage';
 import type { RootStackParamList } from '../navigation/types';
 import { useTheme } from '../theme';
 import { Category, Clothes, RecommendationResponse, isDress } from '../types';
@@ -197,13 +198,15 @@ export default function RecommendResultScreen({ navigation, route }: Props) {
 
       {/* 착용 이미지는 3:4 그대로 꽉 채운다. 안내·버튼은 그림 아래에 둔다. */}
       <View style={[styles.stage, { backgroundColor: colors.soft }]}>
-        <Image
-          source={{ uri: !mismatch && photo?.url ? resolveImageUrl(serverUrl, photo.url) : characterImage(serverUrl, character) }}
+        <LookImage
+          uri={photoKey && !photo ? undefined : !mismatch && photo?.url ? resolveImageUrl(serverUrl, photo.url) : characterImage(serverUrl, character)}
           style={styles.photo}
           resizeMode="contain"
-        />
-        {!mismatch && <LookOverlay items={look} />}
-        {!mismatch && !!ids && <HeartButton clothesIds={ids.split(',').map(Number)} character={character} />}
+          preload={mismatch ? [] : lookUris(serverUrl, look)}
+        >
+          {!mismatch && <LookOverlay items={look} />}
+          {!mismatch && !!ids && <HeartButton clothesIds={ids.split(',').map(Number)} character={character} />}
+        </LookImage>
       </View>
 
       {mismatch && (

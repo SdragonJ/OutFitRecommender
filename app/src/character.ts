@@ -58,6 +58,10 @@ const IMAGE_STAMP = Date.now();
 export const characterImage = (serverUrl: string, id: CharacterId, hair: Hair = hairOf(id)) =>
   `${serverUrl}/api/characters/${id}?v=${IMAGE_STAMP}&hair=${hair}`;
 
+/** 착용 이미지 위에 겹치는 머리 (투명 PNG). season 은 그 착용 이미지를 만든 계절. */
+export const hairImage = (serverUrl: string, id: CharacterId, hair: Hair, season: string) =>
+  `${serverUrl}/api/characters/${id}/hair?hair=${hair}&season=${season}&v=${IMAGE_STAMP}`;
+
 // 고른 캐릭터는 모든 화면이 함께 쓴다. 화면마다 따로 들고 있으면, 뒤에 남아 있던 화면에 다른 성별이 보인다.
 let currentId: CharacterId = 'A';
 let loading = false;

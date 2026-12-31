@@ -10,6 +10,7 @@ import HeartButton from '../components/HeartButton';
 import LookIcon from '../components/LookIcon';
 import LookOverlay, { lookOf } from '../components/LookOverlay';
 import { Button } from '../components/ui';
+import { LookImage } from '../components/LookImage';
 import type { RootStackParamList } from '../navigation/types';
 import { useTheme } from '../theme';
 import type { Clothes, SavedOutfit } from '../types';
@@ -134,7 +135,7 @@ export default function SavedOutfitsScreen({ navigation, route }: NativeStackScr
             <View key={o.imageUrl} style={styles.card}>
               <View>
                 <Pressable onPress={() => (picked ? toggle(o.imageUrl) : setOpen(o))}>
-                  <Image source={{ uri: resolveImageUrl(serverUrl, o.imageUrl) }} style={styles.photo} />
+                  <LookImage uri={resolveImageUrl(serverUrl, o.imageUrl)} style={styles.photo} />
                 </Pressable>
                 {picked ? (
                   <View pointerEvents="none" style={[styles.check, picked.includes(o.imageUrl) && { backgroundColor: colors.primary }]}>
@@ -163,7 +164,7 @@ export default function SavedOutfitsScreen({ navigation, route }: NativeStackScr
           {/* 메인 화면과 같은 3:4 틀 안에 옷 목록과 하트를 올린다 */}
           {open && (
             <View style={styles.full}>
-              <Image source={{ uri: resolveImageUrl(serverUrl, open.imageUrl) }} style={styles.fill} resizeMode="contain" />
+              <LookImage uri={resolveImageUrl(serverUrl, open.imageUrl)} style={styles.fill} resizeMode="contain" />
               <LookOverlay items={lookOf(open.clothesIds, closet)} onEdit={edit} />
               <HeartButton clothesIds={open.clothesIds} character={open.character} onChange={(on) => setLike(open, on)} />
             </View>

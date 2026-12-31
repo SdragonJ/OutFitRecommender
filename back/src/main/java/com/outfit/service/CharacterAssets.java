@@ -49,6 +49,26 @@ public final class CharacterAssets {
             "black_long_straight", "black_long_wave", "black_bob_straight", "black_bob_wave",
             "brown_long_straight", "brown_long_wave", "brown_bob_straight", "brown_bob_wave");
 
+    /** 머리를 겹쳐 보여 주는 캐릭터(여자). 착용 이미지는 머리를 묶은 바탕(characters/bun)으로 만든다. */
+    public static boolean hasHairLayer(String id) {
+        return "A".equals(id) || "C".equals(id);
+    }
+
+    /** 지금 계절의 머리 묶은 바탕 그림. 없으면 null. 여름은 계절 표시 없는 파일이다. */
+    public static byte[] readBun(String id) {
+        byte[] image = read("characters/bun/" + id + "_" + season() + ".jpg");
+        return image != null ? image : "summer".equals(season()) ? read("characters/bun/" + id + ".jpg") : null;
+    }
+
+    /** 착용 이미지 위에 겹칠 머리(characters/layer/A_black_bob_wave_winter.png). '' 는 A 의 기본 머리. 없으면 null. */
+    public static byte[] readHairLayer(String id, String hair, String season) {
+        String name = hair.isEmpty() ? "brown_long_wave" : hair;
+        if (!HAIRS.contains(name) || !List.of("spring", "summer", "fall", "winter").contains(season)) {
+            return null;
+        }
+        return read("characters/layer/" + id + "_" + name + "_" + season + ".png");
+    }
+
     /** 한국 날짜의 월 기준: 3~5 봄, 6~8 여름, 9~11 가을, 12~2 겨울. */
     public static String season() {
         int month = LocalDate.now(ZoneId.of("Asia/Seoul")).getMonthValue();
